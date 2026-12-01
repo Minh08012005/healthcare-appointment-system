@@ -1,9 +1,16 @@
 // API client dùng chung: mọi Page/Component gọi Backend qua file này.
 import { getToken } from "../auth/tokenStorage";
 
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+const rawApiUrl = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
+const BASE_URL = rawApiUrl || (import.meta.env.DEV ? "http://localhost:3000" : "");
 
 async function request(path, { method = "GET", body, responseType = "json" } = {}) {
+    if (!BASE_URL) {
+        throw new Error(
+            "Chưa cấu hình VITE_API_URL cho môi trường production.",
+        );
+    }
+
     let response;
 
     // C5-04: FormData (upload file) để trình duyệt tự set multipart boundary
