@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const bcrypt = require("bcryptjs");
 const pool = require("../src/config/db");
-const { UPLOAD_ROOT } = require("../src/utils/labResultFile");
+const { removeStoredFile } = require("../src/utils/labResultFile");
 
 const BASE = "http://localhost:3000/api";
 const sfx = Date.now().toString().slice(-6);
@@ -78,7 +78,7 @@ const cleanup = async () => {
   try {
     const orders = `SELECT id FROM "ChiDinhXetNghiem" WHERE ten_xet_nghiem LIKE $1`;
     const files = await pool.query(`SELECT file_ket_qua FROM "KetQuaXetNghiem" WHERE chi_dinh_id IN (${orders})`, [`${P} XN %`]);
-    for (const f of files.rows) if (/^lab-results\/[\w.-]+$/.test(f.file_ket_qua || "")) fs.rmSync(path.join(UPLOAD_ROOT, f.file_ket_qua), { force: true });
+    for (const f of files.rows) if (/^lab-results\/[\w.-]+$/.test(f.file_ket_qua || "")) await removeStoredFile(f.file_ket_qua);
     const pat = `SELECT id FROM "BenhNhan" WHERE ho_ten LIKE $1`;
     const hs = `SELECT id FROM "HoSoBenhAn" WHERE benh_nhan_id IN (${pat})`;
     await pool.query(`DELETE FROM "ThongBao" WHERE benh_nhan_id IN (${pat})`, [`${P} BN %`]);

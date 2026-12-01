@@ -5,9 +5,9 @@ const {
   FILE_TYPES,
   detectFileType,
   saveResultFile,
-  resolveStoredPath,
   extOfStored,
   removeStoredFile,
+  sendResultFile,
 } = require("../utils/labResultFile");
 
 // C5-03: nhân viên phòng xét nghiệm nộp kết quả và hoàn tất chỉ định (DANG_XU_LY -> DA_XONG).
@@ -233,25 +233,7 @@ const makeDownload = (loader) => async (req, res) => {
     if (!row.kq_id || !row.file_ket_qua) {
       return fail(res, 404, "Chỉ định này chưa có file kết quả", "RESULT_NOT_FOUND");
     }
-    const abs = resolveStoredPath(row.file_ket_qua);
-    const ext = extOfStored(row.file_ket_qua);
-    if (!abs || !ext) return fail(res, 404, "Không tìm thấy file kết quả", "FILE_NOT_FOUND");
-
-    return res.sendFile(
-      abs,
-      {
-        headers: {
-          "Content-Type": FILE_TYPES[ext].mime,
-          "Content-Disposition": `inline; filename="ket-qua-xet-nghiem-${row.chi_dinh_id}.${ext}"`,
-          "X-Content-Type-Options": "nosniff",
-          "Cache-Control": "private, no-store",
-        },
-        dotfiles: "deny",
-      },
-      (err) => {
-        if (err && !res.headersSent) fail(res, 404, "Không tìm thấy file kết quả", "FILE_NOT_FOUND");
-      }
-    );
+    return await sendResultFile(res, row.file_ket_qua, row.chi_dinh_id);
   } catch (err) {
     console.error("Lỗi downloadResultFile:", err);
     return fail(res, 500, "Lỗi server");

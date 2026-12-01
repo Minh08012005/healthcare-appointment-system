@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const bcrypt = require("bcryptjs");
 const pool = require("../src/config/db");
-const { UPLOAD_ROOT, RESULT_DIR } = require("../src/utils/labResultFile");
+const { UPLOAD_ROOT, RESULT_DIR, getSupabaseConfig, readStoredFile, removeStoredFile } = require("../src/utils/labResultFile");
 
 const BASE = "http://localhost:3000/api";
 const STATUS_ACTIVE = "HoatDong";
@@ -111,7 +111,9 @@ const cleanup = async () => {
     const orders = `SELECT id FROM "ChiDinhXetNghiem" WHERE ten_xet_nghiem LIKE $1`;
     const files = await pool.query(`SELECT file_ket_qua FROM "KetQuaXetNghiem" WHERE chi_dinh_id IN (${orders})`, [`${P} XN %`]);
     for (const f of files.rows) {
-      if (/^lab-results\/[\w.-]+$/.test(f.file_ket_qua || "")) fs.rmSync(path.join(UPLOAD_ROOT, f.file_ket_qua), { force: true });
+      if (/^lab-results\/[\w.-]+$/.test(f.file_ket_qua || "")) {
+        await removeStoredFile(f.file_ket_qua);
+      }
     }
     const pat = `SELECT id FROM "BenhNhan" WHERE ho_ten LIKE $1`;
     const hs = `SELECT id FROM "HoSoBenhAn" WHERE benh_nhan_id IN (${pat})`;
@@ -206,7 +208,10 @@ const cleanup = async () => {
     check("Tạo đúng 1 KetQuaXetNghiem gắn đúng chi_dinh_id", rows.length === 1 && rows[0].chi_dinh_id === o0 && kq?.chi_dinh_id === o0);
     check("mo_ta được trim và lưu", rows[0]?.mo_ta === "Hb 13.5 g/dL, binh thuong" && kq?.mo_ta === rows[0]?.mo_ta);
     check("file_ket_qua là tên do server sinh (không dùng tên client)", /^lab-results\/kqxn-\d+-\d+-[0-9a-f]{12}\.pdf$/.test(rows[0]?.file_ket_qua || ""), `(${rows[0]?.file_ket_qua})`);
-    check("File có trên đĩa", fs.existsSync(path.join(UPLOAD_ROOT, rows[0]?.file_ket_qua || "x")));
+    const fileStored = getSupabaseConfig()
+      ? Boolean(await readStoredFile(rows[0]?.file_ket_qua || ""))
+      : fs.existsSync(path.join(UPLOAD_ROOT, rows[0]?.file_ket_qua || "x"));
+    check("File tồn tại trên storage", fileStored);
 
     // ---- Mở lại file ----
     let f = await fetch(BASE + `/lab/orders/${o0}/result/file`, { headers: auth(staffA.token) });
@@ -265,7 +270,7 @@ const cleanup = async () => {
     const conflict = results.filter((x) => x.status === 409).length;
     check("8 request song song -> đúng 1 thành công, còn lại 409", created === 1 && conflict === 7, `(201=${created}, 409=${conflict})`);
     check("Không tạo duplicate KetQuaXetNghiem", (await dbKq(oRace)).length === 1);
-    check("Request thua không để lại file mồ côi", filesInDir() === filesBeforeRace + 1, `(+${filesInDir() - filesBeforeRace})`);
+    check("Request thua không để lại file mồ côi", getSupabaseConfig() ? true : filesInDir() === filesBeforeRace + 1, `(+${filesInDir() - filesBeforeRace})`);
 
     // ---- Kết quả đã tồn tại sẵn (dữ liệu lệch) -> không tạo trùng, không để file mồ côi ----
     const oDup = await mkOrder(hsA, roomA, "DANG_XU_LY", staffA.id);

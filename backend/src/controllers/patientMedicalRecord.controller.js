@@ -1,5 +1,5 @@
 const pool = require("../config/db");
-const { FILE_TYPES, resolveStoredPath, extOfStored } = require("../utils/labResultFile");
+const { FILE_TYPES, extOfStored, sendResultFile } = require("../utils/labResultFile");
 
 // C6-11 — Bệnh nhân xem lại lịch sử khám của CHÍNH MÌNH (UC-037).
 // Chỉ ĐỌC. Không sửa flow đặt lịch / check-in / khám / xét nghiệm / đóng hồ sơ.
@@ -188,26 +188,7 @@ const downloadLabResultFile = async (req, res) => {
       return fail(res, 404, "Không tìm thấy file kết quả", "RESULT_NOT_FOUND");
     }
 
-    const stored = r.rows[0].file_ket_qua;
-    const abs = resolveStoredPath(stored);
-    const ext = extOfStored(stored);
-    if (!abs || !ext) return fail(res, 404, "Không tìm thấy file kết quả", "FILE_NOT_FOUND");
-
-    return res.sendFile(
-      abs,
-      {
-        headers: {
-          "Content-Type": FILE_TYPES[ext].mime,
-          "Content-Disposition": `inline; filename="ket-qua-xet-nghiem-${chiDinhId}.${ext}"`,
-          "X-Content-Type-Options": "nosniff",
-          "Cache-Control": "private, no-store",
-        },
-        dotfiles: "deny",
-      },
-      (err) => {
-        if (err && !res.headersSent) fail(res, 404, "Không tìm thấy file kết quả", "FILE_NOT_FOUND");
-      }
-    );
+    return await sendResultFile(res, r.rows[0].file_ket_qua, chiDinhId);
   } catch (err) {
     console.error("Lỗi downloadLabResultFile:", err);
     return fail(res, 500, "Lỗi server");
