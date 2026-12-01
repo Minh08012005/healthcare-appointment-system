@@ -292,8 +292,18 @@
   }
 }
 
-.auth__btn:hover {
+.auth__btn:hover:not(:disabled) {
   background: #1565C0;
+  text-decoration: none;
+}
+
+.auth__btn:focus-visible {
+  outline: 2px solid #1E88E5;
+  outline-offset: 2px;
+}
+
+.auth__btn:active:not(:disabled) {
+  transform: scale(0.99);
 }
 
 .auth__btn:disabled {

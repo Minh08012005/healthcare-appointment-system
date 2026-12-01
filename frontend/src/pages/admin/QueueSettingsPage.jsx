@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { queueSettingsApi } from "../../api/queueSettings";
 import Button from "../../components/ui/Button";
+import { useToast } from "../../components/ui/useToast";
 import "./admin.css";
 import "./queueSettings.css";
 
@@ -47,10 +48,12 @@ const toFormValues = (settings) =>
   Object.fromEntries(FIELDS.map(({ name }) => [name, String(settings[name])]));
 
 function QueueSettingsPage() {
+  const toast = useToast();
   const [values, setValues] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null);
+  const savingRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -87,27 +90,27 @@ function QueueSettingsPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (savingRef.current) return;
     const payload = {};
     for (const { name } of FIELDS) {
       const value = Number(values[name]);
       if (!Number.isInteger(value) || value <= 0 || value > 2147483647) {
-        setNotice({
-          type: "error",
-          text: "Tất cả giá trị phải là số nguyên từ 1 đến 2147483647.",
-        });
+        const msg = "Tất cả giá trị phải là số nguyên từ 1 đến 2147483647.";
+        setNotice({ type: "error", text: msg });
+        toast.error(msg);
         return;
       }
       payload[name] = value;
     }
 
     if (payload.checkin_som_nhat_phut <= payload.checkin_toi_thieu_phut) {
-      setNotice({
-        type: "error",
-        text: "Thời gian check-in sớm nhất phải lớn hơn thời gian check-in tối thiểu.",
-      });
+      const msg = "Thời gian check-in sớm nhất phải lớn hơn thời gian check-in tối thiểu.";
+      setNotice({ type: "error", text: msg });
+      toast.error(msg);
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
     setNotice(null);
     try {
@@ -117,12 +120,13 @@ function QueueSettingsPage() {
       }
       setValues(toFormValues(response.data));
       setNotice({ type: "success", text: "Đã lưu cấu hình hệ thống." });
+      toast.success("Đã lưu cấu hình hệ thống.");
     } catch (error) {
-      setNotice({
-        type: "error",
-        text: error.message || "Không thể lưu cấu hình hệ thống.",
-      });
+      const msg = error.message || "Không thể lưu cấu hình hệ thống.";
+      setNotice({ type: "error", text: msg });
+      toast.error(msg);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };

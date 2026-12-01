@@ -6,6 +6,8 @@ import { adminSpecialtyPaths } from "../../api/adminSpecialties";
 import Button from "../../components/ui/Button";
 import Notice from "../../components/ui/Notice";
 import Badge from "../../components/ui/Badge";
+import { useToast } from "../../components/ui/useToast";
+import AdminModal from "./AdminModal";
 import "./admin.css";
 
 const MAX_HO_TEN = 100;
@@ -38,16 +40,9 @@ export default function AdminDoctorsPage() {
     cap_bac: "",
     muc_phi: "",
   });
+  const toast = useToast();
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [flash, setFlash] = useState(null);
-
-  const showFlash = (type, message) => {
-    setFlash({ type, message });
-    setTimeout(() => {
-      setFlash((current) => (current?.message === message ? null : current));
-    }, 4000);
-  };
 
   const handleFilterChange = (newCkId) => {
     const next = new URLSearchParams(searchParams);
@@ -150,10 +145,10 @@ export default function AdminDoctorsPage() {
 
       if (modal.type === "create") {
         await adminDoctorApi.create(payload);
-        showFlash("success", `Đã thêm bác sĩ "${hoTen}" thành công.`);
+        toast.success(`Đã thêm bác sĩ "${hoTen}" thành công.`);
       } else {
         await adminDoctorApi.update(modal.item.id, payload);
-        showFlash("success", `Đã cập nhật thông tin bác sĩ "${hoTen}" thành công.`);
+        toast.success(`Đã cập nhật thông tin bác sĩ "${hoTen}" thành công.`);
       }
 
       closeModal();
@@ -186,25 +181,6 @@ export default function AdminDoctorsPage() {
         </div>
       </header>
 
-      {flash && (
-        <div
-          className={`admin-flash admin-flash--${flash.type}`}
-          role="status"
-          aria-live="polite"
-        >
-          <span>{flash.message}</span>
-          <button
-            type="button"
-            className="admin-modal__close"
-            style={{ fontSize: "16px" }}
-            onClick={() => setFlash(null)}
-            aria-label="Đóng thông báo"
-          >
-            ×
-          </button>
-        </div>
-      )}
-
       {/* Toolbar: Bộ lọc chuyên khoa & Ô tìm kiếm */}
       <div className="admin-toolbar">
         <div className="admin-toolbar__filters">
@@ -230,11 +206,11 @@ export default function AdminDoctorsPage() {
           <form onSubmit={handleSearchSubmit} className="admin-search-wrap">
             <input
               type="text"
-              className="admin-input"
-              style={{ width: "220px" }}
+              className="admin-input admin-search-input"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Tìm theo tên bác sĩ..."
+              aria-label="Tìm theo tên bác sĩ"
             />
             <Button type="submit" variant="secondary" size="sm">
               Tìm
@@ -362,35 +338,15 @@ export default function AdminDoctorsPage() {
 
       {/* Modal: Thêm / Sửa Bác sĩ */}
       {modal && (
-        <div
-          className="admin-modal-backdrop"
-          onClick={closeModal}
-          role="presentation"
+        <AdminModal
+          title={
+            modal.type === "create"
+              ? "Thêm hồ sơ bác sĩ mới"
+              : `Chỉnh sửa bác sĩ: ${modal.item.ho_ten} (#${modal.item.id})`
+          }
+          onClose={closeModal}
+          disabled={submitting}
         >
-          <div
-            className="admin-modal"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="modal-doctor-title"
-          >
-            <div className="admin-modal__header">
-              <h2 id="modal-doctor-title" className="admin-modal__title">
-                {modal.type === "create"
-                  ? "Thêm hồ sơ bác sĩ mới"
-                  : `Chỉnh sửa bác sĩ: ${modal.item.ho_ten} (#${modal.item.id})`}
-              </h2>
-              <button
-                type="button"
-                className="admin-modal__close"
-                onClick={closeModal}
-                disabled={submitting}
-                aria-label="Đóng"
-              >
-                ×
-              </button>
-            </div>
-
             <form onSubmit={handleSave}>
               <div className="admin-modal__body">
                 {formError && (
@@ -494,8 +450,7 @@ export default function AdminDoctorsPage() {
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
+        </AdminModal>
       )}
     </div>
   );

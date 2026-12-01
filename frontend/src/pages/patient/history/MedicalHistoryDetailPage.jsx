@@ -4,6 +4,7 @@ import BookingIcon from "../booking/BookingIcons";
 import { formatDate, getInitials } from "../booking/bookingFormat";
 import { historyApi } from "../../../api/patientHistory";
 import { useFetch } from "../../../api/useFetch";
+import { PatientError } from "../../../components/patient/PatientState";
 import { ErrorState, LoadingState } from "../appointments/StateMessage";
 import { formatLabTime, getLabStatus } from "./historyHelpers";
 import { HISTORY_PATHS } from "./historyPaths";
@@ -148,15 +149,12 @@ function MedicalHistoryDetailPage() {
         {loading && <LoadingState text="Đang tải chi tiết lần khám..." />}
 
         {!loading && error && notFound && (
-          <div className="ap-state ap-state--error" role="alert">
-            <h3>Không tìm thấy hồ sơ khám</h3>
-            <p>Hồ sơ này không tồn tại hoặc không thuộc về bạn.</p>
-            <div className="ap-state__actions">
-              <button type="button" className="ap-btn ap-btn--primary" onClick={goList}>
-                Về lịch sử khám
-              </button>
-            </div>
-          </div>
+          <PatientError
+            title="Không tìm thấy hồ sơ khám"
+            message="Hồ sơ này không tồn tại hoặc không thuộc về bạn."
+            onBack={goList}
+            backLabel="Về lịch sử khám"
+          />
         )}
 
         {!loading && error && !notFound && (

@@ -59,9 +59,19 @@ function DoctorHomePage() {
             {data?.room?.ten_phong ? ` · ${data.room.ten_phong}` : ""}
           </p>
         </div>
-        <Link className="dp-button dp-button--secondary" to="/doctor/call">
-          Gọi bệnh nhân
-        </Link>
+        <div className="dp-week-controls">
+          <button
+            type="button"
+            className="dp-button dp-button--secondary"
+            onClick={retry}
+            disabled={loading}
+          >
+            {loading ? "Đang tải..." : "Làm mới"}
+          </button>
+          <Link className="dp-button dp-button--primary" to="/doctor/call">
+            Gọi bệnh nhân
+          </Link>
+        </div>
       </header>
 
       {error && (

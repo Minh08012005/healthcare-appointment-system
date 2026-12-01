@@ -2,12 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useFetch } from "../../api/useFetch";
 import { labRoomApi, labRoomPaths } from "../../api/labRoom";
+import { useToast } from "../../components/ui/useToast";
 import { formatDate, formatDateTime, show, statusClass, statusLabel } from "./labHelpers";
 import "../doctor/call/callPatient.css"; // tái dùng cp-btn, cp-state, cp-spinner, cp-notice
 import "./lab.css";
 
 const HO_SO_STATUS = { DANG_KHAM: "Đang khám", DA_XONG: "Đã xong" };
 const ACCEPT = ".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp";
+const ALLOWED_MIME_TYPES = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
+const ALLOWED_EXTENSIONS = /\.(pdf|jpe?g|png|webp)$/i;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_MO_TA = 10000;
 
 const STAGES = [
@@ -36,6 +40,42 @@ function UploadForm({ id, onDone, onStale }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const busyRef = useRef(false); // chặn double submit
+  const fileInputRef = useRef(null);
+
+  const handleFileChange = (e) => {
+    const selected = e.target.files?.[0] || null;
+    if (!selected) {
+      setFile(null);
+      setError(null);
+      return;
+    }
+
+    const typeOk =
+      (selected.type && ALLOWED_MIME_TYPES.has(selected.type)) ||
+      ALLOWED_EXTENSIONS.test(selected.name || "");
+    if (!typeOk) {
+      e.target.value = "";
+      setFile(null);
+      setError("Định dạng file không được hỗ trợ. Vui lòng chọn PDF, JPG, PNG hoặc WebP.");
+      return;
+    }
+
+    if (selected.size > MAX_FILE_BYTES) {
+      e.target.value = "";
+      setFile(null);
+      setError("Dung lượng file vượt quá giới hạn tối đa 10MB.");
+      return;
+    }
+
+    setFile(selected);
+    setError(null);
+  };
+
+  const clearSelectedFile = () => {
+    setFile(null);
+    setError(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -73,19 +113,25 @@ function UploadForm({ id, onDone, onStale }) {
         </label>
         <div className="lab-file-input-wrapper">
           <input
+            ref={fileInputRef}
             id="lab-file-input"
             type="file"
             accept={ACCEPT}
             disabled={submitting}
-            onChange={(e) => {
-              setFile(e.target.files?.[0] || null);
-              setError(null);
-            }}
+            onChange={handleFileChange}
           />
           {file && (
             <div className="lab-file-chosen">
               <span className="lab-file-chosen__name">{file.name}</span>
               <span className="lab-file-chosen__size">({(file.size / 1024).toFixed(1)} KB)</span>
+              <button
+                type="button"
+                className="lab-file-clear"
+                onClick={clearSelectedFile}
+                disabled={submitting}
+              >
+                Bỏ chọn
+              </button>
             </div>
           )}
         </div>
@@ -242,6 +288,7 @@ function ResultView({ id }) {
 function LabOrderDetailPage() {
   // id trên URL -> F5 luôn đọc lại trạng thái thật từ Backend
   const { id } = useParams();
+  const toast = useToast();
   const { data, loading, error, reload } = useFetch(labRoomPaths.detail(id));
   const [starting, setStarting] = useState(false);
   const [notice, setNotice] = useState(null); // { type, title, text }
@@ -255,13 +302,16 @@ function LabOrderDetailPage() {
     try {
       await labRoomApi.start(id);
       setNotice({ type: "success", title: "Đã bắt đầu xử lý" });
+      toast.success("Đã tiếp nhận và bắt đầu xử lý chỉ định xét nghiệm.");
       reload(); // lấy lại trạng thái DANG_XU_LY từ Backend
     } catch (err) {
+      const msg = err?.message || "Đã có lỗi xảy ra, vui lòng thử lại.";
       setNotice({
         type: "error",
         title: "Không bắt đầu xử lý được",
-        text: err?.message || "Đã có lỗi xảy ra, vui lòng thử lại.",
+        text: msg,
       });
+      toast.error(msg, { title: "Không bắt đầu xử lý được" });
       if (err?.status === 409) reload(); // trạng thái đã đổi ở nơi khác -> đồng bộ lại
     } finally {
       busyRef.current = false;
@@ -271,11 +321,13 @@ function LabOrderDetailPage() {
 
   const handleUploaded = () => {
     setNotice({ type: "success", title: "Đã nộp kết quả và hoàn tất xét nghiệm" });
+    toast.success("Đã tải lên kết quả và hoàn tất chỉ định xét nghiệm.");
     reload();
   };
 
   const handleUploadStale = (message) => {
     setNotice({ type: "error", title: "Không tải được kết quả", text: message });
+    toast.error(message, { title: "Không tải được kết quả" });
     reload();
   };
 

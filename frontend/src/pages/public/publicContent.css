@@ -416,10 +416,14 @@
 @keyframes pc-spin { to { transform: rotate(360deg); } }
 
 /* ── Nút ── */
-.pc-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.pc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 22px; font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; border: 1px solid transparent; border-radius: 8px; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease; }
+.pc-btn:hover, .pc-btn:focus-visible { text-decoration: none; }
+.pc-btn:focus-visible { outline: 2px solid var(--patient-action); outline-offset: 2px; }
+.pc-btn:active:not(:disabled) { transform: scale(0.99); }
+.pc-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .pc-btn--primary { color: #fff; background: var(--patient-action); }
-.pc-btn--primary:hover { background: var(--patient-action-hover); }
+.pc-btn--primary:hover:not(:disabled) { background: var(--patient-action-hover); }
 .pc-btn--outline { color: var(--patient-navy); background: var(--patient-surface); border-color: var(--patient-border); }
-.pc-btn--outline:hover { border-color: var(--patient-navy); }
+.pc-btn--outline:hover:not(:disabled) { border-color: var(--patient-navy); background: var(--patient-bg); }
 
 .pc-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

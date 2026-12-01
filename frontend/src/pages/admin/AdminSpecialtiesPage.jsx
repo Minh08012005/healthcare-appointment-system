@@ -5,6 +5,8 @@ import { adminSpecialtyApi, adminSpecialtyPaths } from "../../api/adminSpecialti
 import Button from "../../components/ui/Button";
 import Notice from "../../components/ui/Notice";
 import Badge from "../../components/ui/Badge";
+import { useToast } from "../../components/ui/useToast";
+import AdminModal from "./AdminModal";
 import "./admin.css";
 
 const MAX_TEN = 100;
@@ -19,15 +21,8 @@ export default function AdminSpecialtiesPage() {
   const [form, setForm] = useState({ ten_chuyen_khoa: "", mo_ta: "" });
   const [formError, setFormError] = useState("");
   const [deleteError, setDeleteError] = useState(null); // { message, refs }
+  const toast = useToast();
   const [submitting, setSubmitting] = useState(false);
-  const [flash, setFlash] = useState(null); // { type: 'success' | 'error', message: string }
-
-  const showFlash = (type, message) => {
-    setFlash({ type, message });
-    setTimeout(() => {
-      setFlash((current) => (current?.message === message ? null : current));
-    }, 4000);
-  };
 
   const openCreate = () => {
     setForm({ ten_chuyen_khoa: "", mo_ta: "" });
@@ -84,10 +79,10 @@ export default function AdminSpecialtiesPage() {
 
       if (modal.type === "create") {
         await adminSpecialtyApi.create(payload);
-        showFlash("success", `Đã thêm chuyên khoa "${ten}" thành công.`);
+        toast.success(`Đã thêm chuyên khoa "${ten}" thành công.`);
       } else {
         await adminSpecialtyApi.update(modal.item.id, payload);
-        showFlash("success", `Đã cập nhật chuyên khoa "${ten}" thành công.`);
+        toast.success(`Đã cập nhật chuyên khoa "${ten}" thành công.`);
       }
 
       closeModal();
@@ -110,7 +105,7 @@ export default function AdminSpecialtiesPage() {
 
     try {
       await adminSpecialtyApi.delete(modal.item.id);
-      showFlash("success", `Đã xóa chuyên khoa "${modal.item.ten_chuyen_khoa}".`);
+      toast.success(`Đã xóa chuyên khoa "${modal.item.ten_chuyen_khoa}".`);
       closeModal();
       reload();
     } catch (err) {
@@ -148,25 +143,6 @@ export default function AdminSpecialtiesPage() {
           <Button onClick={openCreate}>+ Thêm chuyên khoa</Button>
         </div>
       </header>
-
-      {flash && (
-        <div
-          className={`admin-flash admin-flash--${flash.type}`}
-          role="status"
-          aria-live="polite"
-        >
-          <span>{flash.message}</span>
-          <button
-            type="button"
-            className="admin-modal__close"
-            style={{ fontSize: "16px" }}
-            onClick={() => setFlash(null)}
-            aria-label="Đóng thông báo"
-          >
-            ×
-          </button>
-        </div>
-      )}
 
       {loading && (
         <div className="admin-state-box" role="status">
@@ -257,35 +233,15 @@ export default function AdminSpecialtiesPage() {
 
       {/* Modal: Thêm / Sửa Chuyên khoa */}
       {(modal?.type === "create" || modal?.type === "edit") && (
-        <div
-          className="admin-modal-backdrop"
-          onClick={closeModal}
-          role="presentation"
+        <AdminModal
+          title={
+            modal.type === "create"
+              ? "Thêm chuyên khoa mới"
+              : `Chỉnh sửa chuyên khoa #${modal.item.id}`
+          }
+          onClose={closeModal}
+          disabled={submitting}
         >
-          <div
-            className="admin-modal"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="modal-specialty-title"
-          >
-            <div className="admin-modal__header">
-              <h2 id="modal-specialty-title" className="admin-modal__title">
-                {modal.type === "create"
-                  ? "Thêm chuyên khoa mới"
-                  : `Chỉnh sửa chuyên khoa #${modal.item.id}`}
-              </h2>
-              <button
-                type="button"
-                className="admin-modal__close"
-                onClick={closeModal}
-                disabled={submitting}
-                aria-label="Đóng"
-              >
-                ×
-              </button>
-            </div>
-
             <form onSubmit={handleSave}>
               <div className="admin-modal__body">
                 {formError && (
@@ -347,39 +303,38 @@ export default function AdminSpecialtiesPage() {
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
+        </AdminModal>
       )}
 
       {/* Modal: Xác nhận Xóa Chuyên khoa */}
       {modal?.type === "delete" && modal.item && (
-        <div
-          className="admin-modal-backdrop"
-          onClick={closeModal}
-          role="presentation"
-        >
-          <div
-            className="admin-modal"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="modal-delete-title"
-          >
-            <div className="admin-modal__header">
-              <h2 id="modal-delete-title" className="admin-modal__title">
-                Xác nhận xóa chuyên khoa
-              </h2>
-              <button
+        <AdminModal
+          title="Xác nhận xóa chuyên khoa"
+          onClose={closeModal}
+          disabled={submitting}
+          footer={
+            <>
+              <Button
+                variant="outline"
                 type="button"
-                className="admin-modal__close"
                 onClick={closeModal}
                 disabled={submitting}
-                aria-label="Đóng"
               >
-                ×
-              </button>
-            </div>
-
+                {deleteError ? "Đóng" : "Hủy"}
+              </Button>
+              {!deleteError && (
+                <Button
+                  variant="danger"
+                  type="button"
+                  loading={submitting}
+                  onClick={handleDelete}
+                >
+                  Xác nhận xóa
+                </Button>
+              )}
+            </>
+          }
+        >
             <div className="admin-modal__body">
               <p>
                 Bạn có chắc chắn muốn xóa chuyên khoa{" "}
@@ -418,29 +373,7 @@ export default function AdminSpecialtiesPage() {
                 </div>
               )}
             </div>
-
-            <div className="admin-modal__footer">
-              <Button
-                variant="outline"
-                type="button"
-                onClick={closeModal}
-                disabled={submitting}
-              >
-                {deleteError ? "Đóng" : "Hủy"}
-              </Button>
-              {!deleteError && (
-                <Button
-                  variant="danger"
-                  type="button"
-                  loading={submitting}
-                  onClick={handleDelete}
-                >
-                  Xác nhận xóa
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
+        </AdminModal>
       )}
     </div>
   );

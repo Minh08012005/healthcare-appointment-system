@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useFetch } from "../../api/useFetch";
 import { adminTimeSlotApi, adminTimeSlotPaths } from "../../api/adminTimeSlots";
 import Button from "../../components/ui/Button";
 import Notice from "../../components/ui/Notice";
+import { useToast } from "../../components/ui/useToast";
 import "./admin.css";
 
 const CA_GROUPS = [
@@ -26,11 +27,12 @@ export default function AdminTimeSlotsPage() {
   const { data, loading, error, reload } = useFetch(adminTimeSlotPaths.list());
   const items = data?.items || [];
 
+  const toast = useToast();
   const [editing, setEditing] = useState(null); // khung đang sửa
   const [form, setForm] = useState({ total: "", online: "" });
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [flash, setFlash] = useState(null); // { type, message }
+  const savingRef = useRef(false);
 
   const openEdit = (slot) => {
     setEditing(slot);
@@ -50,7 +52,9 @@ export default function AdminTimeSlotsPage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (savingRef.current) return;
     if (liveError) return setFormError(liveError);
+    savingRef.current = true;
     setSaving(true);
     setFormError("");
     try {
@@ -58,15 +62,13 @@ export default function AdminTimeSlotsPage() {
         so_slot_toi_da: Number(total),
         so_slot_online: Number(online),
       });
-      setFlash({
-        type: "success",
-        message: `Đã lưu khung giờ ${editing.gio_bat_dau} – ${editing.gio_ket_thuc}.`,
-      });
+      toast.success(`Đã lưu khung giờ ${editing.gio_bat_dau} – ${editing.gio_ket_thuc}.`);
       setEditing(null);
       reload();
     } catch (err) {
       setFormError(err.message || "Không thể lưu cấu hình.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -89,21 +91,6 @@ export default function AdminTimeSlotsPage() {
           </div>
         </div>
       </header>
-
-      {flash && (
-        <div className={`admin-flash admin-flash--${flash.type}`} role="status" aria-live="polite">
-          <span>{flash.message}</span>
-          <button
-            type="button"
-            className="admin-modal__close"
-            style={{ fontSize: "16px" }}
-            onClick={() => setFlash(null)}
-            aria-label="Đóng thông báo"
-          >
-            ×
-          </button>
-        </div>
-      )}
 
       {loading && (
         <div className="admin-state-box" role="status">

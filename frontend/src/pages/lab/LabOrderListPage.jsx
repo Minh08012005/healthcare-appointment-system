@@ -53,6 +53,14 @@ function LabOrderListPage() {
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className="cp-btn cp-btn--outline"
+          onClick={reload}
+          disabled={loading}
+        >
+          {loading ? "Đang tải..." : "Làm mới"}
+        </button>
       </div>
 
       {loading && (

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { doctorQueueApi } from "../../../api/doctorQueue";
+import ConfirmModal from "../../../components/ui/ConfirmModal";
+import { useToast } from "../../../components/ui/useToast";
 import "./callPatient.css";
 
 const STATUS_LABELS = {
@@ -35,8 +37,11 @@ function CallPatientPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const toast = useToast();
   const [pending, setPending] = useState(null); // "next" | "skip" | "start"
   const [notice, setNotice] = useState(null); // { type, title, text } — mỗi lúc 1 thông báo
+  const [skipModalOpen, setSkipModalOpen] = useState(false);
+  const [skipError, setSkipError] = useState("");
   const busyRef = useRef(false); // chặn double-click trước khi state kịp render
   const navigate = useNavigate();
 
@@ -121,19 +126,43 @@ function CallPatientPage() {
       }
     });
 
-  const handleSkip = () => {
-    const queue = current?.queue;
-    if (busyRef.current || !queue?.id) return;
-    if (!window.confirm(`Xác nhận bệnh nhân ${queue.nhan_stt || ""} vắng mặt?`)) return;
-    runAction("skip", async () => {
-      const res = await doctorQueueApi.skip(queue.id);
+  const openSkipModal = () => {
+    if (busyRef.current || !current?.queue?.id) return;
+    setSkipError("");
+    setSkipModalOpen(true);
+  };
+
+  const cancelSkipModal = () => {
+    if (busyRef.current) return;
+    setSkipModalOpen(false);
+    setSkipError("");
+  };
+
+  const handleConfirmSkip = async () => {
+    const q = current?.queue;
+    if (busyRef.current || !q?.id) return;
+    busyRef.current = true;
+    setPending("skip");
+    setSkipError("");
+    setNotice(null);
+    try {
+      const res = await doctorQueueApi.skip(q.id);
+      const statusLabel = statusText(res?.data?.trang_thai);
+      const title = `${q.nhan_stt || "Bệnh nhân"}: ${statusLabel}`;
+      setSkipModalOpen(false);
       setCurrent(null);
       setNotice({
         type: "info",
-        title: `${queue.nhan_stt || "Bệnh nhân"}: ${statusText(res?.data?.trang_thai)}`,
+        title,
         text: res?.message || "",
       });
-    });
+      toast.info(res?.message || "Đã ghi nhận bệnh nhân vắng mặt.", { title });
+    } catch (err) {
+      setSkipError(err?.message || "Không thực hiện được, vui lòng thử lại.");
+    } finally {
+      busyRef.current = false;
+      setPending(null);
+    }
   };
 
   const handleStart = () => {
@@ -267,7 +296,7 @@ function CallPatientPage() {
               <button
                 type="button"
                 className="cp-btn cp-btn--danger"
-                onClick={handleSkip}
+                onClick={openSkipModal}
                 disabled={busy}
               >
                 {pending === "skip" ? "Đang xử lý..." : "Vắng mặt"}
@@ -296,6 +325,25 @@ function CallPatientPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={skipModalOpen && Boolean(queue)}
+        variant="danger"
+        title="Xác nhận bệnh nhân vắng mặt"
+        description={
+          <>
+            Xác nhận bệnh nhân <strong>{current?.patient?.ho_ten || "—"}</strong> (STT{" "}
+            <strong>{queue?.nhan_stt || "—"}</strong>) vắng mặt?
+          </>
+        }
+        warning="Lượt khám sẽ chuyển trạng thái theo quy định hàng đợi để bác sĩ tiếp tục gọi bệnh nhân kế tiếp."
+        error={skipError}
+        confirmLabel={pending === "skip" ? "Đang xử lý..." : "Xác nhận vắng mặt"}
+        cancelLabel="Hủy bỏ"
+        loading={pending === "skip"}
+        onConfirm={handleConfirmSkip}
+        onCancel={cancelSkipModal}
+      />
     </div>
   );
 }

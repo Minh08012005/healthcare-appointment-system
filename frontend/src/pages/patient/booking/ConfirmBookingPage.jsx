@@ -90,7 +90,8 @@ function ConfirmBookingPage() {
         title="Xác nhận đặt lịch"
         step={5}
         label="Xác nhận"
-        onBack={submitting ? undefined : () => navigate(BOOKING_PATHS.patientInfo)}
+        onBack={() => navigate(BOOKING_PATHS.patientInfo)}
+        backDisabled={submitting}
       />
 
       <main className="booking__main">

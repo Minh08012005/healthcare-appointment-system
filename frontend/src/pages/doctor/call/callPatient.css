@@ -63,6 +63,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   padding: 8px 16px;
   min-height: 38px;
   border: 1px solid transparent;
@@ -71,10 +72,20 @@
   font-size: 14px;
   line-height: 20px;
   font-weight: 500;
+  text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.12s ease;
+}
+
+.cp-btn:hover,
+.cp-btn:focus-visible {
+  text-decoration: none;
+}
+
+.cp-btn:active:not(:disabled) {
+  transform: scale(0.99);
 }
 
 .cp-btn:disabled {

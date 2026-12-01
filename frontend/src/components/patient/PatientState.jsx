@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import BookingIcon from "../../pages/patient/booking/BookingIcons";
 import "./PatientState.css";
 
@@ -41,9 +42,9 @@ export function PatientEmpty({
       {actionText && (onAction || actionTo) && (
         <div className="patient-state__actions">
           {actionTo ? (
-            <a href={actionTo} className="patient-btn patient-btn--primary">
+            <Link to={actionTo} className="patient-btn patient-btn--primary">
               {actionText}
-            </a>
+            </Link>
           ) : (
             <button
               type="button"

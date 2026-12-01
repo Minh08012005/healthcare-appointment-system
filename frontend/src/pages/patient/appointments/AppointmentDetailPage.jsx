@@ -6,6 +6,7 @@ import { BOOKING_PATHS } from "../booking/bookingPaths";
 import { formatDate, formatFee, formatTime, getInitials } from "../booking/bookingFormat";
 import { appointmentApi } from "../../../api/appointments";
 import { useFetch } from "../../../api/useFetch";
+import { useToast } from "../../../components/ui/useToast";
 import ConfirmCancelModal from "./ConfirmCancelModal";
 import { ErrorState, LoadingState } from "./StateMessage";
 import { getStatusKey, getStatusLabel } from "./appointmentHelpers";
@@ -16,6 +17,7 @@ import "./appointments.css";
 function AppointmentDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const toast = useToast();
   const qrRef = useRef(null);
   const submittingRef = useRef(false); // khóa chống double-click (đồng bộ, không chờ render)
 
@@ -59,6 +61,7 @@ function AppointmentDetailPage() {
       setCancelledStatus(response.data.trang_thai);
       setModalOpen(false);
       setNotice({ type: "success", text: "Đã hủy lịch hẹn thành công. Mã QR không còn hợp lệ." });
+      toast.success("Đã hủy lịch hẹn thành công.");
     } catch (err) {
       if (err?.status === 400 || err?.status === 404 || err?.status === 409) {
         // Quá hạn hủy / đã hủy trước đó / không tồn tại: báo lỗi và tải lại trạng thái thật
@@ -87,9 +90,10 @@ function AppointmentDetailPage() {
     try {
       await navigator.clipboard.writeText(appointment.ma_dat_lich);
       setCopied(true);
+      toast.success("Đã sao chép mã lịch hẹn.");
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // trình duyệt chặn clipboard -> bỏ qua
+      toast.warning("Trình duyệt không cho phép sao chép tự động. Vui lòng sao chép thủ công.");
     }
   };
 

@@ -84,6 +84,10 @@
 
 .dp-filter,
 .dp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-height: 36px;
   padding: 8px 12px;
   border: 1px solid var(--color-border, #dbe2ea);
@@ -92,8 +96,21 @@
   color: var(--color-text, #334155);
   font: inherit;
   font-size: 13px;
+  font-weight: 500;
   text-decoration: none;
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.dp-filter:focus-visible,
+.dp-button:focus-visible {
+  outline: 2px solid var(--color-primary, #1e88e5);
+  outline-offset: 2px;
+}
+
+.dp-filter:active:not(:disabled),
+.dp-button:active:not(:disabled) {
+  transform: scale(0.99);
 }
 
 .dp-filter--active {
@@ -110,9 +127,15 @@
   font-weight: 600;
 }
 
-.dp-button--secondary:hover,
-.dp-filter:hover {
+.dp-button--primary:hover:not(:disabled) {
+  border-color: var(--color-primary-hover, #0e4c9a);
+  background: var(--color-primary-hover, #0e4c9a);
+}
+
+.dp-button--secondary:hover:not(:disabled),
+.dp-filter:hover:not(:disabled) {
   background: #f8fafc;
+  border-color: #cbd5e1;
 }
 
 .dp-button:disabled {

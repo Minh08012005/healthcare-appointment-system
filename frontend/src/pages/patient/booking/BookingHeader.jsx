@@ -1,9 +1,15 @@
-function BookingHeader({ title, step, label, onBack, children }) {
+function BookingHeader({ title, step, label, onBack, backDisabled = false, children }) {
   return (
     <header className="booking__header">
       <div className="booking__header-top">
         {onBack && (
-          <button type="button" className="booking__back" onClick={onBack} aria-label="Quay lại">
+          <button
+            type="button"
+            className="booking__back"
+            onClick={onBack}
+            disabled={backDisabled}
+            aria-label="Quay lại"
+          >
             ←
           </button>
         )}

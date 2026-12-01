@@ -5,11 +5,13 @@ import BookingIcon from "./BookingIcons";
 import { BOOKING_PATHS } from "./bookingPaths";
 import { formatDate, formatFee, formatTime } from "./bookingFormat";
 import { useBooking } from "../../../booking/useBooking";
+import { useToast } from "../../../components/ui/useToast";
 import "./booking.css";
 
 // BN13 — Đặt lịch thành công + QR (dữ liệu lấy từ response C2-06)
 function BookingSuccessPage() {
   const navigate = useNavigate();
+  const toast = useToast();
   const { result, resetBooking } = useBooking();
   const qrRef = useRef(null);
   const [copied, setCopied] = useState(false);
@@ -30,9 +32,10 @@ function BookingSuccessPage() {
     try {
       await navigator.clipboard.writeText(appointment.ma_dat_lich);
       setCopied(true);
+      toast.success("Đã sao chép mã phiếu hẹn.");
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      // trình duyệt chặn clipboard (http không phải localhost) -> bỏ qua
+      toast.warning("Trình duyệt không cho phép sao chép tự động. Vui lòng sao chép thủ công.");
     }
   };
 

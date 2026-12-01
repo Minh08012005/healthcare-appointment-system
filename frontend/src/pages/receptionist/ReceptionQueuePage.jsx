@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { receptionApi } from "../../api/reception";
+import ConfirmModal from "../../components/ui/ConfirmModal";
+import { useToast } from "../../components/ui/useToast";
 import "./queue/queue.css";
 
 const STATUS_LABELS = {
@@ -27,6 +29,12 @@ function formatCheckinTime(value) {
   }).format(date);
 }
 
+function formatQueueDate(value) {
+  if (typeof value !== "string" || value.length < 10) return value || "—";
+  const [y, m, d] = value.slice(0, 10).split("-");
+  return `${d}/${m}/${y}`;
+}
+
 function ReceptionQueuePage() {
   const [rooms, setRooms] = useState([]);
   const [roomsLoading, setRoomsLoading] = useState(true);
@@ -37,8 +45,12 @@ function ReceptionQueuePage() {
   const [queueError, setQueueError] = useState(null);
   const [retryRooms, setRetryRooms] = useState(0);
   const [retryQueue, setRetryQueue] = useState(0);
+  const toast = useToast();
   const [requeueingId, setRequeueingId] = useState(null);
   const [requeueError, setRequeueError] = useState(null);
+  const [requeueTarget, setRequeueTarget] = useState(null);
+  const [requeueModalError, setRequeueModalError] = useState("");
+  const requeueingRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,16 +110,39 @@ function ReceptionQueuePage() {
     setRetryQueue((value) => value + 1);
   };
 
-  const handleRequeue = async (queueId) => {
-    setRequeueingId(queueId);
+  const openRequeueModal = (item) => {
+    if (requeueingRef.current) return;
+    setRequeueModalError("");
+    setRequeueTarget(item);
+  };
+
+  const closeRequeueModal = () => {
+    if (requeueingRef.current) return;
+    setRequeueTarget(null);
+    setRequeueModalError("");
+  };
+
+  const handleConfirmRequeue = async () => {
+    if (!requeueTarget || requeueingRef.current) return;
+    const target = requeueTarget;
+    requeueingRef.current = true;
+    setRequeueingId(target.id);
     setRequeueError(null);
+    setRequeueModalError("");
     try {
-      await receptionApi.requeue(queueId);
+      await receptionApi.requeue(target.id);
+      setRequeueTarget(null);
+      toast.success(
+        `Đã xếp lại hàng cho bệnh nhân ${target.patient?.ho_ten || target.stt_hien_thi || ""}.`
+      );
       setQueueLoading(true);
       setRetryQueue((value) => value + 1);
     } catch (error) {
-      setRequeueError(error.message || "Không thể xếp lại hàng cho bệnh nhân.");
+      const msg = error.message || "Không thể xếp lại hàng cho bệnh nhân.";
+      setRequeueModalError(msg);
+      setRequeueError(msg);
     } finally {
+      requeueingRef.current = false;
       setRequeueingId(null);
     }
   };
@@ -166,16 +201,30 @@ function ReceptionQueuePage() {
           )}
         </div>
 
-        {queueData?.room && (
+        {selectedRoomId && (
           <div className="rq-room-meta">
-            <span className="rq-room-badge">
-              {queueData.room.ten_phong}
-              {queueData.room.ten_chuyen_khoa && ` · ${queueData.room.ten_chuyen_khoa}`}
-            </span>
-            {queueData.ngay && <span className="rq-date-badge">Ngày {queueData.ngay}</span>}
-            <span className="rq-count-badge">
-              {queueData.summary?.tong ?? queueData.queue?.length ?? 0} bệnh nhân
-            </span>
+            {queueData?.room && (
+              <>
+                <span className="rq-room-badge">
+                  {queueData.room.ten_phong}
+                  {queueData.room.ten_chuyen_khoa && ` · ${queueData.room.ten_chuyen_khoa}`}
+                </span>
+                {queueData.ngay && (
+                  <span className="rq-date-badge">Ngày {formatQueueDate(queueData.ngay)}</span>
+                )}
+                <span className="rq-count-badge">
+                  {queueData.summary?.tong ?? queueData.queue?.length ?? 0} bệnh nhân
+                </span>
+              </>
+            )}
+            <button
+              type="button"
+              className="rq-btn-retry"
+              onClick={retryQueueLoad}
+              disabled={queueLoading}
+            >
+              {queueLoading ? "Đang tải..." : "Làm mới"}
+            </button>
           </div>
         )}
       </section>
@@ -211,7 +260,7 @@ function ReceptionQueuePage() {
               <h2 className="rq-list-title">{queueData.room?.ten_phong || "Hàng đợi"}</h2>
               <p className="rq-list-sub">
                 {queueData.room?.ten_chuyen_khoa || ""}
-                {queueData.ngay ? ` · ${queueData.ngay}` : ""}
+                {queueData.ngay ? ` · ${formatQueueDate(queueData.ngay)}` : ""}
               </p>
             </div>
             <span className="rq-count">
@@ -282,7 +331,7 @@ function ReceptionQueuePage() {
                           <button
                             type="button"
                             className="rq-btn-requeue"
-                            onClick={() => handleRequeue(item.id)}
+                            onClick={() => openRequeueModal(item)}
                             disabled={requeueingId !== null}
                           >
                             {requeueingId === item.id ? "Đang xếp lại..." : "Xếp lại hàng"}
@@ -301,6 +350,22 @@ function ReceptionQueuePage() {
           )}
         </section>
       )}
+      <ConfirmModal
+        open={Boolean(requeueTarget)}
+        title="Xác nhận xếp lại hàng"
+        description={
+          <>
+            Đưa bệnh nhân <strong>{requeueTarget?.patient?.ho_ten || "—"}</strong> (STT cũ{" "}
+            <strong>{requeueTarget?.stt_hien_thi || "—"}</strong>) quay lại hàng đợi khám?
+          </>
+        }
+        error={requeueModalError}
+        confirmLabel={requeueingId !== null ? "Đang xếp lại..." : "Xác nhận xếp lại"}
+        cancelLabel="Hủy bỏ"
+        loading={requeueingId !== null}
+        onConfirm={handleConfirmRequeue}
+        onCancel={closeRequeueModal}
+      />
     </div>
   );
 }

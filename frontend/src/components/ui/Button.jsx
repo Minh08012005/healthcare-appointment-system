@@ -1,15 +1,19 @@
+import { forwardRef } from "react";
 import "./Button.css";
 
-export default function Button({
-  children,
-  variant = "primary",
-  size = "md",
-  loading = false,
-  disabled = false,
-  type = "button",
-  className = "",
-  ...rest
-}) {
+const Button = forwardRef(function Button(
+  {
+    children,
+    variant = "primary",
+    size = "md",
+    loading = false,
+    disabled = false,
+    type = "button",
+    className = "",
+    ...rest
+  },
+  ref
+) {
   const variantClass = `ui-btn--${variant}`;
   const sizeClass = size === "sm" ? "ui-btn--sm" : "";
   const loadingClass = loading ? "ui-btn--loading" : "";
@@ -19,6 +23,7 @@ export default function Button({
 
   return (
     <button
+      ref={ref}
       type={type}
       disabled={disabled || loading}
       className={combinedClassName}
@@ -29,5 +34,7 @@ export default function Button({
       <span className="ui-btn__content">{children}</span>
     </button>
   );
-}
+});
+
+export default Button;
 

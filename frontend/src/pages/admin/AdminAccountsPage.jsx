@@ -6,6 +6,8 @@ import { adminDoctorPaths } from "../../api/adminDoctors";
 import Button from "../../components/ui/Button";
 import Notice from "../../components/ui/Notice";
 import Badge from "../../components/ui/Badge";
+import { useToast } from "../../components/ui/useToast";
+import AdminModal from "./AdminModal";
 import "./admin.css";
 
 const STAFF_ROLES = ["Bác sĩ", "Lễ tân", "Xét nghiệm"];
@@ -42,16 +44,9 @@ export default function AdminAccountsPage() {
     vai_tro: "Bác sĩ",
     bac_si_id: "",
   });
+  const toast = useToast();
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [flash, setFlash] = useState(null);
-
-  const showFlash = (type, message) => {
-    setFlash({ type, message });
-    setTimeout(() => {
-      setFlash((current) => (current?.message === message ? null : current));
-    }, 4000);
-  };
 
   const handleRoleFilterChange = (role) => {
     const next = new URLSearchParams(searchParams);
@@ -194,7 +189,7 @@ export default function AdminAccountsPage() {
           payload.bac_si_id = Number(form.bac_si_id);
         }
         await adminAccountApi.create(payload);
-        showFlash("success", `Đã tạo tài khoản "${username}" thành công.`);
+        toast.success(`Đã tạo tài khoản "${username}" thành công.`);
       } else {
         const payload = {};
         if (username !== modal.item.ten_dang_nhap) {
@@ -213,7 +208,7 @@ export default function AdminAccountsPage() {
         }
 
         await adminAccountApi.update(modal.item.id, payload);
-        showFlash("success", `Đã cập nhật tài khoản "${username}" thành công.`);
+        toast.success(`Đã cập nhật tài khoản "${username}" thành công.`);
       }
 
       closeModal();
@@ -235,8 +230,7 @@ export default function AdminAccountsPage() {
 
     try {
       await adminAccountApi.setStatus(modal.item.id, nextStatus);
-      showFlash(
-        "success",
+      toast.success(
         isLocking
           ? `Đã khóa tài khoản "${modal.item.ten_dang_nhap}".`
           : `Đã mở khóa tài khoản "${modal.item.ten_dang_nhap}".`
@@ -284,25 +278,6 @@ export default function AdminAccountsPage() {
         </div>
       </header>
 
-      {flash && (
-        <div
-          className={`admin-flash admin-flash--${flash.type}`}
-          role="status"
-          aria-live="polite"
-        >
-          <span>{flash.message}</span>
-          <button
-            type="button"
-            className="admin-modal__close"
-            style={{ fontSize: "16px" }}
-            onClick={() => setFlash(null)}
-            aria-label="Đóng thông báo"
-          >
-            ×
-          </button>
-        </div>
-      )}
-
       {/* Toolbar: Bộ lọc vai trò, trạng thái & Tìm kiếm */}
       <div className="admin-toolbar">
         <div className="admin-toolbar__filters">
@@ -344,11 +319,11 @@ export default function AdminAccountsPage() {
           <form onSubmit={handleSearchSubmit} className="admin-search-wrap">
             <input
               type="text"
-              className="admin-input"
-              style={{ width: "220px" }}
+              className="admin-input admin-search-input"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Tìm theo tên đăng nhập..."
+              aria-label="Tìm theo tên đăng nhập"
             />
             <Button type="submit" variant="secondary" size="sm">
               Tìm
@@ -501,35 +476,15 @@ export default function AdminAccountsPage() {
 
       {/* Modal: Thêm / Sửa Tài khoản */}
       {(modal?.type === "create" || modal?.type === "edit") && (
-        <div
-          className="admin-modal-backdrop"
-          onClick={closeModal}
-          role="presentation"
+        <AdminModal
+          title={
+            modal.type === "create"
+              ? "Thêm tài khoản nhân viên mới"
+              : `Chỉnh sửa tài khoản: ${modal.item.ten_dang_nhap} (#${modal.item.id})`
+          }
+          onClose={closeModal}
+          disabled={submitting}
         >
-          <div
-            className="admin-modal"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="modal-account-title"
-          >
-            <div className="admin-modal__header">
-              <h2 id="modal-account-title" className="admin-modal__title">
-                {modal.type === "create"
-                  ? "Thêm tài khoản nhân viên mới"
-                  : `Chỉnh sửa tài khoản: ${modal.item.ten_dang_nhap} (#${modal.item.id})`}
-              </h2>
-              <button
-                type="button"
-                className="admin-modal__close"
-                onClick={closeModal}
-                disabled={submitting}
-                aria-label="Đóng"
-              >
-                ×
-              </button>
-            </div>
-
             <form onSubmit={handleSave}>
               <div className="admin-modal__body">
                 {formError && (
@@ -661,39 +616,36 @@ export default function AdminAccountsPage() {
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
+        </AdminModal>
       )}
 
       {/* Modal: Xác nhận Khóa / Mở khóa tài khoản */}
       {(modal?.type === "lock" || modal?.type === "unlock") && modal.item && (
-        <div
-          className="admin-modal-backdrop"
-          onClick={closeModal}
-          role="presentation"
-        >
-          <div
-            className="admin-modal"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="modal-status-title"
-          >
-            <div className="admin-modal__header">
-              <h2 id="modal-status-title" className="admin-modal__title">
-                {modal.type === "lock" ? "Xác nhận khóa tài khoản" : "Xác nhận mở khóa tài khoản"}
-              </h2>
-              <button
+        <AdminModal
+          title={modal.type === "lock" ? "Xác nhận khóa tài khoản" : "Xác nhận mở khóa tài khoản"}
+          onClose={closeModal}
+          disabled={submitting}
+          footer={
+            <>
+              <Button
+                variant="outline"
                 type="button"
-                className="admin-modal__close"
                 onClick={closeModal}
                 disabled={submitting}
-                aria-label="Đóng"
               >
-                ×
-              </button>
-            </div>
-
+                Hủy
+              </Button>
+              <Button
+                variant={modal.type === "lock" ? "danger" : "primary"}
+                type="button"
+                loading={submitting}
+                onClick={handleToggleStatus}
+              >
+                {modal.type === "lock" ? "Xác nhận khóa" : "Xác nhận mở khóa"}
+              </Button>
+            </>
+          }
+        >
             <div className="admin-modal__body">
               {formError && (
                 <Notice variant="error" role="alert">
@@ -733,27 +685,7 @@ export default function AdminAccountsPage() {
                 </div>
               )}
             </div>
-
-            <div className="admin-modal__footer">
-              <Button
-                variant="outline"
-                type="button"
-                onClick={closeModal}
-                disabled={submitting}
-              >
-                Hủy
-              </Button>
-              <Button
-                variant={modal.type === "lock" ? "danger" : "primary"}
-                type="button"
-                loading={submitting}
-                onClick={handleToggleStatus}
-              >
-                {modal.type === "lock" ? "Xác nhận khóa" : "Xác nhận mở khóa"}
-              </Button>
-            </div>
-          </div>
-        </div>
+        </AdminModal>
       )}
     </div>
   );

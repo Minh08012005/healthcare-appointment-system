@@ -19,9 +19,18 @@
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 
+.ui-btn:hover,
+.ui-btn:focus-visible {
+  text-decoration: none;
+}
+
 .ui-btn:focus-visible {
   outline: 2px solid var(--color-primary, #1E88E5);
   outline-offset: 2px;
+}
+
+.ui-btn:active:not(:disabled) {
+  transform: scale(0.99);
 }
 
 .ui-btn:disabled {
@@ -48,6 +57,17 @@
 .ui-btn--primary:hover:not(:disabled) {
   background-color: var(--color-primary-hover, #0E4C9A);
   border-color: var(--color-primary-hover, #0E4C9A);
+}
+
+.ui-btn--secondary {
+  background-color: var(--neutral-bg, #F3F4F6);
+  color: var(--color-text, #1F2937);
+  border-color: var(--color-border, #E5E7EB);
+}
+
+.ui-btn--secondary:hover:not(:disabled) {
+  background-color: var(--color-border, #E5E7EB);
+  border-color: #D1D5DB;
 }
 
 .ui-btn--outline {

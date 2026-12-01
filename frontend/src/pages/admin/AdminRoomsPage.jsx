@@ -7,6 +7,8 @@ import { adminAccountPaths } from "../../api/adminAccounts";
 import Button from "../../components/ui/Button";
 import Notice from "../../components/ui/Notice";
 import Badge from "../../components/ui/Badge";
+import { useToast } from "../../components/ui/useToast";
+import AdminModal from "./AdminModal";
 import "./admin.css";
 
 const LOAI_KHAM = "Phòng khám";
@@ -36,35 +38,6 @@ function RefList({ refs }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function Modal({ title, onClose, disabled, children, footer }) {
-  return (
-    <div className="admin-modal-backdrop" onClick={onClose} role="presentation">
-      <div
-        className="admin-modal"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-      >
-        <div className="admin-modal__header">
-          <h2 className="admin-modal__title">{title}</h2>
-          <button
-            type="button"
-            className="admin-modal__close"
-            onClick={onClose}
-            disabled={disabled}
-            aria-label="Đóng"
-          >
-            ×
-          </button>
-        </div>
-        {children}
-        {footer && <div className="admin-modal__footer">{footer}</div>}
-      </div>
-    </div>
   );
 }
 
@@ -138,7 +111,7 @@ function StaffModal({ room, rooms, onClose, onChanged }) {
     });
 
   return (
-    <Modal
+    <AdminModal
       title={`Nhân viên phòng ${room.ten_phong}`}
       onClose={busy ? undefined : onClose}
       disabled={busy}
@@ -244,7 +217,7 @@ function StaffModal({ room, rooms, onClose, onChanged }) {
           </Notice>
         )}
       </div>
-    </Modal>
+    </AdminModal>
   );
 }
 
@@ -258,13 +231,8 @@ export default function AdminRoomsPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState("");
   const [deleteError, setDeleteError] = useState(null); // { message, refs }
+  const toast = useToast();
   const [submitting, setSubmitting] = useState(false);
-  const [flash, setFlash] = useState(null); // { type, message }
-
-  const showFlash = (type, message) => {
-    setFlash({ type, message });
-    setTimeout(() => setFlash((cur) => (cur?.message === message ? null : cur)), 4000);
-  };
 
   const openCreate = () => {
     setForm(EMPTY_FORM);
@@ -305,10 +273,10 @@ export default function AdminRoomsPage() {
     try {
       if (modal.type === "create") {
         await adminRoomApi.create(payload);
-        showFlash("success", `Đã thêm phòng "${ten}".`);
+        toast.success(`Đã thêm phòng "${ten}".`);
       } else {
         await adminRoomApi.update(modal.item.id, payload);
-        showFlash("success", `Đã cập nhật phòng "${ten}".`);
+        toast.success(`Đã cập nhật phòng "${ten}".`);
       }
       setModal(null);
       reload();
@@ -325,7 +293,7 @@ export default function AdminRoomsPage() {
     setDeleteError(null);
     try {
       await adminRoomApi.delete(modal.item.id);
-      showFlash("success", `Đã xóa phòng "${modal.item.ten_phong}".`);
+      toast.success(`Đã xóa phòng "${modal.item.ten_phong}".`);
       setModal(null);
       reload();
     } catch (err) {
@@ -354,21 +322,6 @@ export default function AdminRoomsPage() {
           <Button onClick={openCreate}>+ Thêm phòng</Button>
         </div>
       </header>
-
-      {flash && (
-        <div className={`admin-flash admin-flash--${flash.type}`} role="status" aria-live="polite">
-          <span>{flash.message}</span>
-          <button
-            type="button"
-            className="admin-modal__close"
-            style={{ fontSize: "16px" }}
-            onClick={() => setFlash(null)}
-            aria-label="Đóng thông báo"
-          >
-            ×
-          </button>
-        </div>
-      )}
 
       {loading && (
         <div className="admin-state-box" role="status">
@@ -466,7 +419,7 @@ export default function AdminRoomsPage() {
 
       {/* Thêm / Sửa phòng */}
       {(modal?.type === "create" || modal?.type === "edit") && (
-        <Modal
+        <AdminModal
           title={modal.type === "create" ? "Thêm phòng" : `Sửa phòng ${modal.item.ten_phong}`}
           onClose={closeModal}
           disabled={submitting}
@@ -545,12 +498,12 @@ export default function AdminRoomsPage() {
               </Button>
             </div>
           </form>
-        </Modal>
+        </AdminModal>
       )}
 
       {/* Xác nhận xóa */}
       {modal?.type === "delete" && (
-        <Modal
+        <AdminModal
           title="Xác nhận xóa phòng"
           onClose={closeModal}
           disabled={submitting}
@@ -579,7 +532,7 @@ export default function AdminRoomsPage() {
               </div>
             )}
           </div>
-        </Modal>
+        </AdminModal>
       )}
 
       {/* Gán nhân viên */}
@@ -589,7 +542,7 @@ export default function AdminRoomsPage() {
           rooms={items}
           onClose={() => setModal(null)}
           onChanged={(msg) => {
-            showFlash("success", msg);
+            toast.success(msg);
             reload();
           }}
         />

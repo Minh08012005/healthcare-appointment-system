@@ -8,6 +8,8 @@ import { adminTimeSlotPaths } from "../../api/adminTimeSlots";
 import Button from "../../components/ui/Button";
 import Notice from "../../components/ui/Notice";
 import Badge from "../../components/ui/Badge";
+import { useToast } from "../../components/ui/useToast";
+import AdminModal from "./AdminModal";
 import "./admin.css";
 
 const SHORT_DAYS = ["CN", "Th 2", "Th 3", "Th 4", "Th 5", "Th 6", "Th 7"];
@@ -53,41 +55,8 @@ const buildWeekDays = (monday) => {
   });
 };
 
-function Modal({ title, onClose, disabled, children, footer, maxWidth = "680px" }) {
-  return (
-    <div
-      className="admin-modal-backdrop"
-      onClick={disabled ? undefined : onClose}
-      role="presentation"
-    >
-      <div
-        className="admin-modal"
-        style={{ maxWidth }}
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-      >
-        <div className="admin-modal__header">
-          <h2 className="admin-modal__title">{title}</h2>
-          <button
-            type="button"
-            className="admin-modal__close"
-            onClick={onClose}
-            disabled={disabled}
-            aria-label="Đóng"
-          >
-            ×
-          </button>
-        </div>
-        <div className="admin-modal__body">{children}</div>
-        {footer && <div className="admin-modal__footer">{footer}</div>}
-      </div>
-    </div>
-  );
-}
-
 export default function AdminSchedulesPage() {
+  const toast = useToast();
   // Tuần hiện tại
   const [currentMonday, setCurrentMonday] = useState(() => getMonday(new Date()));
   const weekDays = useMemo(() => buildWeekDays(currentMonday), [currentMonday]);
@@ -127,7 +96,6 @@ export default function AdminSchedulesPage() {
   const [selectedSlotIds, setSelectedSlotIds] = useState([]);
   const [modalSaving, setModalSaving] = useState(false);
   const [modalError, setModalError] = useState("");
-  const [flash, setFlash] = useState(null);
 
   // Điều hướng tuần
   const handlePrevWeek = () => {
@@ -222,10 +190,9 @@ export default function AdminSchedulesPage() {
         khung_gio_ids: selectedSlotIds,
       });
 
-      setFlash({
-        type: "success",
-        message: res.message || `Đã phân công ${selectedSlotIds.length} ca trực thành công.`,
-      });
+      toast.success(
+        res.message || `Đã phân công ${selectedSlotIds.length} ca trực thành công.`
+      );
       setShowModal(false);
       reloadSchedules();
     } catch (err) {
@@ -241,10 +208,7 @@ export default function AdminSchedulesPage() {
 
   const requestDeleteSchedule = (schedule) => {
     if (schedule.so_slot_da_dat > 0) {
-      setFlash({
-        type: "error",
-        message: "Lịch trực đã có bệnh nhân đặt hẹn, không thể xóa.",
-      });
+      toast.warning("Lịch trực đã có bệnh nhân đặt hẹn, không thể xóa.");
       return;
     }
     setScheduleToDelete(schedule);
@@ -261,10 +225,7 @@ export default function AdminSchedulesPage() {
     setDeleteLoading(true);
     try {
       await adminScheduleApi.delete(scheduleToDelete.id);
-      setFlash({
-        type: "success",
-        message: "Đã xóa lịch trực thành công.",
-      });
+      toast.success("Đã xóa lịch trực thành công.");
       setScheduleToDelete(null);
       reloadSchedules();
     } catch (err) {
@@ -272,10 +233,7 @@ export default function AdminSchedulesPage() {
         err?.code === "SCHEDULE_HAS_BOOKINGS"
           ? "Lịch trực đã có bệnh nhân đặt hẹn, không thể xóa."
           : err?.message || "Không thể xóa lịch trực.";
-      setFlash({
-        type: "error",
-        message: errMsg,
-      });
+      toast.error(errMsg);
       setScheduleToDelete(null);
     } finally {
       setDeleteLoading(false);
@@ -311,20 +269,6 @@ export default function AdminSchedulesPage() {
           </div>
         </div>
       </header>
-
-      {flash && (
-        <div className={`admin-flash admin-flash--${flash.type}`} role="status">
-          <span>{flash.message}</span>
-          <button
-            type="button"
-            className="admin-modal__close"
-            style={{ fontSize: "16px" }}
-            onClick={() => setFlash(null)}
-          >
-            ×
-          </button>
-        </div>
-      )}
 
       {/* Thanh điều hướng tuần và bộ lọc */}
       <div className="admin-toolbar">
@@ -500,14 +444,16 @@ export default function AdminSchedulesPage() {
 
       {/* Modal Phân công Lịch trực */}
       {showModal && (
-        <Modal
+        <AdminModal
           title="Phân công Lịch trực Bác sĩ"
           onClose={() => !modalSaving && setShowModal(false)}
           disabled={modalSaving}
+          maxWidth="680px"
           footer={
             <>
               <Button
                 variant="secondary"
+                type="button"
                 onClick={() => setShowModal(false)}
                 disabled={modalSaving}
               >
@@ -515,7 +461,9 @@ export default function AdminSchedulesPage() {
               </Button>
               <Button
                 variant="primary"
-                onClick={handleSaveSchedule}
+                type="submit"
+                form="schedule-create-form"
+                loading={modalSaving}
                 disabled={modalSaving || selectedSlotIds.length === 0}
               >
                 {modalSaving ? "Đang lưu..." : `Lưu phân công (${selectedSlotIds.length} ca)`}
@@ -523,15 +471,16 @@ export default function AdminSchedulesPage() {
             </>
           }
         >
-          {modalError && (
-            <div style={{ marginBottom: "16px" }}>
-              <Notice variant="error" title="Lỗi phân công lịch trực">
-                {modalError}
-              </Notice>
-            </div>
-          )}
+          <div className="admin-modal__body">
+            {modalError && (
+              <div style={{ marginBottom: "16px" }}>
+                <Notice variant="error" title="Lỗi phân công lịch trực">
+                  {modalError}
+                </Notice>
+              </div>
+            )}
 
-          <form onSubmit={handleSaveSchedule}>
+            <form id="schedule-create-form" onSubmit={handleSaveSchedule}>
             <div className="admin-form-group">
               <label htmlFor="sched-doctor" className="admin-form-label">
                 Bác sĩ phụ trách <span style={{ color: "var(--danger)" }}>*</span>
@@ -747,13 +696,14 @@ export default function AdminSchedulesPage() {
                 </div>
               )}
             </div>
-          </form>
-        </Modal>
+            </form>
+          </div>
+        </AdminModal>
       )}
 
       {/* Modal Xác nhận xóa lịch trực */}
       {scheduleToDelete && (
-        <Modal
+        <AdminModal
           title="Xác nhận xóa lịch trực"
           onClose={handleCancelDelete}
           disabled={deleteLoading}
@@ -780,15 +730,17 @@ export default function AdminSchedulesPage() {
             </>
           }
         >
-          <p style={{ margin: 0, fontSize: "14px", lineHeight: "1.6", color: "var(--text-primary)" }}>
-            Bạn có chắc muốn xóa ca trực{" "}
-            <strong>
-              {scheduleToDelete.gio_bat_dau} – {scheduleToDelete.gio_ket_thuc}
-            </strong>{" "}
-            ngày <strong>{formatDisplayDate(scheduleToDelete.ngay)}</strong> của{" "}
-            <strong>BS. {scheduleToDelete.bac_si?.ho_ten}</strong>?
-          </p>
-        </Modal>
+          <div className="admin-modal__body">
+            <p style={{ margin: 0, fontSize: "14px", lineHeight: "1.6", color: "var(--text-primary)" }}>
+              Bạn có chắc muốn xóa ca trực{" "}
+              <strong>
+                {scheduleToDelete.gio_bat_dau} – {scheduleToDelete.gio_ket_thuc}
+              </strong>{" "}
+              ngày <strong>{formatDisplayDate(scheduleToDelete.ngay)}</strong> của{" "}
+              <strong>BS. {scheduleToDelete.bac_si?.ho_ten}</strong>?
+            </p>
+          </div>
+        </AdminModal>
       )}
     </div>
   );

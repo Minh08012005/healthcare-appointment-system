@@ -2,6 +2,8 @@ import { Fragment, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useFetch } from "../../../api/useFetch";
 import { examinationApi, examinationPaths } from "../../../api/examination";
+import ConfirmModal from "../../../components/ui/ConfirmModal";
+import { useToast } from "../../../components/ui/useToast";
 import ExamResultForm from "./ExamResultForm";
 import LabOrderSection from "./LabOrderSection";
 import "../call/callPatient.css"; // tái dùng cp-btn, cp-state, cp-spinner, cp-pill
@@ -140,6 +142,8 @@ function ExaminationPage() {
     validId ? examinationPaths.record(hoSoId) : null,
   );
 
+  const toast = useToast();
+  const [closeModalOpen, setCloseModalOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [closeError, setCloseError] = useState(null);
   const closingRef = useRef(false);
@@ -178,21 +182,30 @@ function ExaminationPage() {
   const { ho_so: hoSo, patient, queue, doctor, room, appointment } = data;
   const ketQua = data.ket_qua_kham;
 
+  const openCloseModal = () => {
+    if (closingRef.current) return;
+    setCloseError(null);
+    setCloseModalOpen(true);
+  };
+
+  const cancelCloseModal = () => {
+    if (closingRef.current) return;
+    setCloseModalOpen(false);
+    setCloseError(null);
+  };
+
   const handleClose = async () => {
     if (closingRef.current) return;
-    if (
-      !window.confirm(
-        "Xác nhận hoàn thành và đóng hồ sơ khám bệnh?\nSau khi đóng, hồ sơ sẽ chuyển sang chế độ chỉ đọc và không thể chỉnh sửa kết quả hoặc tạo thêm chỉ định."
-      )
-    ) {
-      return;
-    }
 
     closingRef.current = true;
     setClosing(true);
     setCloseError(null);
     try {
       await examinationApi.close(hoSoId);
+      setCloseModalOpen(false);
+      toast.success("Đã hoàn thành và đóng hồ sơ khám bệnh.", {
+        title: "Đóng hồ sơ thành công",
+      });
       reload();
     } catch (err) {
       if (err?.code === "LAB_ORDER_PENDING" || err?.status === 409) {
@@ -262,7 +275,7 @@ function ExaminationPage() {
               <button
                 type="button"
                 className="cp-btn cp-btn--primary"
-                onClick={handleClose}
+                onClick={openCloseModal}
                 disabled={closing}
               >
                 {closing ? "Đang đóng..." : "Đóng hồ sơ"}
@@ -292,12 +305,6 @@ function ExaminationPage() {
           )}
         </div>
       </header>
-
-      {closeError && (
-        <div className="cp-notice cp-notice--error" role="alert">
-          <strong>Lỗi đóng hồ sơ:</strong> {closeError}
-        </div>
-      )}
 
       <div className="ex-grid">
         <aside className="ex-rail">
@@ -453,6 +460,24 @@ function ExaminationPage() {
           </div>
         </div>
       </div>
+
+      <ConfirmModal
+        open={closeModalOpen}
+        title="Xác nhận đóng hồ sơ khám bệnh"
+        description={
+          <>
+            Bạn sắp hoàn thành và đóng hồ sơ <strong>#{hoSo?.id}</strong> của bệnh nhân{" "}
+            <strong>{show(patient?.ho_ten)}</strong>.
+          </>
+        }
+        warning="Sau khi đóng, hồ sơ sẽ chuyển sang chế độ chỉ đọc và không thể chỉnh sửa kết quả khám hoặc tạo thêm chỉ định xét nghiệm."
+        error={closeError}
+        confirmLabel={closing ? "Đang đóng..." : "Xác nhận đóng"}
+        cancelLabel="Hủy bỏ"
+        loading={closing}
+        onConfirm={handleClose}
+        onCancel={cancelCloseModal}
+      />
     </div>
   );
 }

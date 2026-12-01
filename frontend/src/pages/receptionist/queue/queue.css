@@ -421,25 +421,33 @@
 }
 
 .rq-btn-retry {
-  padding: 3px 8px;
+  padding: 4px 10px;
   font-size: 12px;
   font-weight: 600;
   color: var(--color-primary, #1E88E5);
-  background: none;
+  background: #ffffff;
   border: 1px solid var(--color-border, #E5E7EB);
   border-radius: var(--radius-sm, 4px);
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.rq-btn-retry:hover {
+.rq-btn-retry:hover:not(:disabled) {
   background-color: var(--color-primary-light, #EFF6FF);
   border-color: var(--color-primary, #1E88E5);
+}
+
+.rq-btn-retry:focus-visible,
+.rq-btn-primary:focus-visible {
+  outline: 2px solid var(--color-primary, #1E88E5);
+  outline-offset: 2px;
 }
 
 .rq-btn-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   padding: 7px 14px;
   font-size: 13px;
   font-weight: 500;
@@ -448,12 +456,23 @@
   border: 1px solid var(--color-primary, #1E88E5);
   border-radius: var(--radius, 8px);
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
 
-.rq-btn-primary:hover {
+.rq-btn-primary:hover:not(:disabled) {
   background-color: var(--color-primary-hover, #0E4C9A);
   border-color: var(--color-primary-hover, #0E4C9A);
+}
+
+.rq-btn-primary:active:not(:disabled),
+.rq-btn-requeue:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.rq-btn-primary:disabled,
+.rq-btn-retry:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .rq-action-error {

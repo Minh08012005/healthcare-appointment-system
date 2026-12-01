@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useFetch } from "../../api/useFetch";
 import { adminContentApi, adminContentPaths } from "../../api/adminContent";
 import Button from "../../components/ui/Button";
 import Notice from "../../components/ui/Notice";
 import Badge from "../../components/ui/Badge";
+import { useToast } from "../../components/ui/useToast";
+import AdminModal from "./AdminModal";
 import "./admin.css";
 
 const TITLE_MAX = 255;
@@ -13,15 +15,8 @@ const MO_TA_MAX = 5000;
 const THU_TU_MAX = 32767;
 
 export default function AdminContentPage() {
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState("news"); // 'news' | 'procedure'
-  const [flash, setFlash] = useState(null); // { type: 'success' | 'error', message: string }
-
-  const showFlash = (type, message) => {
-    setFlash({ type, message });
-    setTimeout(() => {
-      setFlash((current) => (current?.message === message ? null : current));
-    }, 4000);
-  };
 
   // =========================================================================
   // TAB 1: TIN TỨC
@@ -52,6 +47,8 @@ export default function AdminContentPage() {
   });
   const [newsFormError, setNewsFormError] = useState("");
   const [newsSubmitting, setNewsSubmitting] = useState(false);
+  const [togglingId, setTogglingId] = useState(null);
+  const togglingRef = useRef(false);
 
   const openCreateNews = () => {
     setNewsForm({
@@ -129,10 +126,10 @@ export default function AdminContentPage() {
 
       if (newsModal.type === "create") {
         await adminContentApi.createNews(payload);
-        showFlash("success", `Đã thêm tin tức "${tieuDe}" thành công.`);
+        toast.success(`Đã thêm tin tức "${tieuDe}" thành công.`);
       } else {
         await adminContentApi.updateNews(newsModal.item.id, payload);
-        showFlash("success", `Đã cập nhật tin tức "${tieuDe}" thành công.`);
+        toast.success(`Đã cập nhật tin tức "${tieuDe}" thành công.`);
       }
 
       closeNewsModal();
@@ -145,14 +142,20 @@ export default function AdminContentPage() {
   };
 
   const handleToggleNewsStatus = async (item) => {
+    if (togglingRef.current) return;
     const nextStatus = item.trang_thai === "HienThi" ? "An" : "HienThi";
     const statusLabel = nextStatus === "HienThi" ? "Hiển thị" : "Ẩn";
+    togglingRef.current = true;
+    setTogglingId(item.id);
     try {
       await adminContentApi.setNewsStatus(item.id, nextStatus);
-      showFlash("success", `Đã chuyển trạng thái tin sang "${statusLabel}".`);
+      toast.success(`Đã chuyển trạng thái tin sang "${statusLabel}".`);
       reloadNews();
     } catch (err) {
-      showFlash("error", err.message || "Không thể cập nhật trạng thái tin tức");
+      toast.error(err.message || "Không thể cập nhật trạng thái tin tức");
+    } finally {
+      togglingRef.current = false;
+      setTogglingId(null);
     }
   };
 
@@ -161,7 +164,7 @@ export default function AdminContentPage() {
     setNewsSubmitting(true);
     try {
       await adminContentApi.deleteNews(newsModal.item.id);
-      showFlash("success", `Đã xóa tin tức "${newsModal.item.tieu_de}".`);
+      toast.success(`Đã xóa tin tức "${newsModal.item.tieu_de}".`);
       closeNewsModal();
       reloadNews();
     } catch (err) {
@@ -275,10 +278,10 @@ export default function AdminContentPage() {
 
       if (stepModal.type === "create") {
         await adminContentApi.createStep(payload);
-        showFlash("success", `Đã thêm bước khám "${tieuDe}" thành công.`);
+        toast.success(`Đã thêm bước khám "${tieuDe}" thành công.`);
       } else {
         await adminContentApi.updateStep(stepModal.item.id, payload);
-        showFlash("success", `Đã cập nhật bước khám "${tieuDe}" thành công.`);
+        toast.success(`Đã cập nhật bước khám "${tieuDe}" thành công.`);
       }
 
       closeStepModal();
@@ -301,8 +304,7 @@ export default function AdminContentPage() {
     setStepSubmitting(true);
     try {
       await adminContentApi.deleteStep(stepModal.item.id);
-      showFlash(
-        "success",
+      toast.success(
         `Đã xóa bước khám "${stepModal.item.tieu_de_buoc}". Thứ tự các bước còn lại được giữ nguyên.`
       );
       closeStepModal();
@@ -344,22 +346,6 @@ export default function AdminContentPage() {
         </div>
       </div>
 
-      {/* Flash Notice */}
-      {flash && (
-        <div className={`admin-flash admin-flash--${flash.type}`} role="status">
-          <span>{flash.message}</span>
-          <button
-            type="button"
-            className="admin-modal__close"
-            style={{ fontSize: "16px", marginLeft: "12px" }}
-            onClick={() => setFlash(null)}
-            aria-label="Đóng thông báo"
-          >
-            ×
-          </button>
-        </div>
-      )}
-
       {/* Tabs */}
       <div className="admin-tabs" role="tablist" aria-label="Chuyển tab nội dung">
         <button
@@ -392,11 +378,11 @@ export default function AdminContentPage() {
             <div className="admin-toolbar__filters">
               <input
                 type="text"
-                className="admin-input"
+                className="admin-input admin-search-input"
                 placeholder="Tìm theo tiêu đề tin tức..."
+                aria-label="Tìm theo tiêu đề tin tức"
                 value={newsSearch}
                 onChange={(e) => setNewsSearch(e.target.value)}
-                style={{ width: "260px" }}
               />
               <select
                 className="admin-select"
@@ -422,17 +408,14 @@ export default function AdminContentPage() {
           )}
 
           {newsError && !newsLoading && (
-            <Notice variant="error" role="alert">
-              <span>{newsError.message || "Không thể tải danh sách tin tức"}</span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={reloadNews}
-                style={{ marginLeft: "12px" }}
-              >
+            <div className="admin-state-box" role="alert">
+              <Notice variant="error" title="Không thể tải danh sách tin tức">
+                {newsError.message || "Không thể tải danh sách tin tức"}
+              </Notice>
+              <Button variant="outline" size="sm" onClick={reloadNews}>
                 Thử lại
               </Button>
-            </Notice>
+            </div>
           )}
 
           {!newsLoading && !newsError && newsList.length === 0 && (
@@ -493,13 +476,18 @@ export default function AdminContentPage() {
                                 : "admin-btn-sm--success"
                             }`}
                             onClick={() => handleToggleNewsStatus(item)}
+                            disabled={togglingId !== null}
                             title={
                               item.trang_thai === "HienThi"
                                 ? "Ẩn tin khỏi Public"
                                 : "Hiển thị tin lên Public"
                             }
                           >
-                            {item.trang_thai === "HienThi" ? "Ẩn" : "Hiện"}
+                            {togglingId === item.id
+                              ? "Đang xử lý..."
+                              : item.trang_thai === "HienThi"
+                                ? "Ẩn"
+                                : "Hiện"}
                           </button>
                           <button
                             type="button"
@@ -551,17 +539,14 @@ export default function AdminContentPage() {
           )}
 
           {stepsError && !stepsLoading && (
-            <Notice variant="error" role="alert">
-              <span>{stepsError.message || "Không thể tải quy trình khám"}</span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={reloadSteps}
-                style={{ marginLeft: "12px" }}
-              >
+            <div className="admin-state-box" role="alert">
+              <Notice variant="error" title="Không thể tải quy trình khám">
+                {stepsError.message || "Không thể tải quy trình khám"}
+              </Notice>
+              <Button variant="outline" size="sm" onClick={reloadSteps}>
                 Thử lại
               </Button>
-            </Notice>
+            </div>
           )}
 
           {!stepsLoading && !stepsError && stepsList.length === 0 && (
@@ -629,32 +614,16 @@ export default function AdminContentPage() {
       {/* MODAL TIN TỨC: Thêm / Sửa */}
       {/* ================================================================= */}
       {(newsModal?.type === "create" || newsModal?.type === "edit") && (
-        <div className="admin-modal-backdrop" onClick={closeNewsModal} role="presentation">
-          <div
-            className="admin-modal"
-            style={{ maxWidth: "600px" }}
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="modal-news-title"
-          >
-            <div className="admin-modal__header">
-              <h2 id="modal-news-title" className="admin-modal__title">
-                {newsModal.type === "create"
-                  ? "Thêm tin tức bệnh viện"
-                  : `Chỉnh sửa tin tức #${newsModal.item.id}`}
-              </h2>
-              <button
-                type="button"
-                className="admin-modal__close"
-                onClick={closeNewsModal}
-                disabled={newsSubmitting}
-                aria-label="Đóng"
-              >
-                ×
-              </button>
-            </div>
-
+        <AdminModal
+          title={
+            newsModal.type === "create"
+              ? "Thêm tin tức bệnh viện"
+              : `Chỉnh sửa tin tức #${newsModal.item.id}`
+          }
+          onClose={closeNewsModal}
+          disabled={newsSubmitting}
+          maxWidth="600px"
+        >
             <form onSubmit={handleSaveNews}>
               <div className="admin-modal__body">
                 {newsFormError && (
@@ -704,7 +673,7 @@ export default function AdminContentPage() {
                   </span>
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+                <div className="admin-grid-2col">
                   <div className="admin-form-group">
                     <label htmlFor="news-status" className="admin-label admin-label--required">
                       Trạng thái hiển thị
@@ -761,37 +730,38 @@ export default function AdminContentPage() {
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
+        </AdminModal>
       )}
 
       {/* ================================================================= */}
       {/* MODAL TIN TỨC: Xác nhận Xóa */}
       {/* ================================================================= */}
       {newsModal?.type === "delete" && (
-        <div className="admin-modal-backdrop" onClick={closeNewsModal} role="presentation">
-          <div
-            className="admin-modal"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="modal-del-news-title"
-          >
-            <div className="admin-modal__header">
-              <h2 id="modal-del-news-title" className="admin-modal__title">
-                Xóa tin tức
-              </h2>
-              <button
+        <AdminModal
+          title="Xóa tin tức"
+          onClose={closeNewsModal}
+          disabled={newsSubmitting}
+          footer={
+            <>
+              <Button
+                variant="outline"
                 type="button"
-                className="admin-modal__close"
                 onClick={closeNewsModal}
                 disabled={newsSubmitting}
-                aria-label="Đóng"
               >
-                ×
-              </button>
-            </div>
-
+                Hủy
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                loading={newsSubmitting}
+                onClick={handleDeleteNews}
+              >
+                Xác nhận xóa
+              </Button>
+            </>
+          }
+        >
             <div className="admin-modal__body">
               {newsFormError && (
                 <Notice variant="error" role="alert">
@@ -825,59 +795,23 @@ export default function AdminContentPage() {
                 Hành động này không thể hoàn tác.
               </p>
             </div>
-
-            <div className="admin-modal__footer">
-              <Button
-                variant="outline"
-                type="button"
-                onClick={closeNewsModal}
-                disabled={newsSubmitting}
-              >
-                Hủy
-              </Button>
-              <Button
-                type="button"
-                variant="danger"
-                loading={newsSubmitting}
-                onClick={handleDeleteNews}
-              >
-                Xác nhận xóa
-              </Button>
-            </div>
-          </div>
-        </div>
+        </AdminModal>
       )}
 
       {/* ================================================================= */}
       {/* MODAL BƯỚC KHÁM: Thêm / Sửa */}
       {/* ================================================================= */}
       {(stepModal?.type === "create" || stepModal?.type === "edit") && (
-        <div className="admin-modal-backdrop" onClick={closeStepModal} role="presentation">
-          <div
-            className="admin-modal"
-            style={{ maxWidth: "560px" }}
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="modal-step-title"
-          >
-            <div className="admin-modal__header">
-              <h2 id="modal-step-title" className="admin-modal__title">
-                {stepModal.type === "create"
-                  ? "Thêm bước trong quy trình khám"
-                  : `Chỉnh sửa bước #${stepModal.item.id}`}
-              </h2>
-              <button
-                type="button"
-                className="admin-modal__close"
-                onClick={closeStepModal}
-                disabled={stepSubmitting}
-                aria-label="Đóng"
-              >
-                ×
-              </button>
-            </div>
-
+        <AdminModal
+          title={
+            stepModal.type === "create"
+              ? "Thêm bước trong quy trình khám"
+              : `Chỉnh sửa bước #${stepModal.item.id}`
+          }
+          onClose={closeStepModal}
+          disabled={stepSubmitting}
+          maxWidth="560px"
+        >
             <form onSubmit={handleSaveStep}>
               <div className="admin-modal__body">
                 {stepFormError && (
@@ -963,37 +897,38 @@ export default function AdminContentPage() {
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
+        </AdminModal>
       )}
 
       {/* ================================================================= */}
       {/* MODAL BƯỚC KHÁM: Xác nhận Xóa */}
       {/* ================================================================= */}
       {stepModal?.type === "delete" && (
-        <div className="admin-modal-backdrop" onClick={closeStepModal} role="presentation">
-          <div
-            className="admin-modal"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="modal-del-step-title"
-          >
-            <div className="admin-modal__header">
-              <h2 id="modal-del-step-title" className="admin-modal__title">
-                Xóa bước khám
-              </h2>
-              <button
+        <AdminModal
+          title="Xóa bước khám"
+          onClose={closeStepModal}
+          disabled={stepSubmitting}
+          footer={
+            <>
+              <Button
+                variant="outline"
                 type="button"
-                className="admin-modal__close"
                 onClick={closeStepModal}
                 disabled={stepSubmitting}
-                aria-label="Đóng"
               >
-                ×
-              </button>
-            </div>
-
+                Hủy
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                loading={stepSubmitting}
+                onClick={handleDeleteStep}
+              >
+                Xác nhận xóa
+              </Button>
+            </>
+          }
+        >
             <div className="admin-modal__body">
               {stepFormError && (
                 <Notice variant="error" role="alert">
@@ -1039,27 +974,7 @@ export default function AdminContentPage() {
                 * Lưu ý: Việc xóa bước này sẽ <strong>không làm thay đổi số thứ tự</strong> của các bước còn lại trong quy trình.
               </p>
             </div>
-
-            <div className="admin-modal__footer">
-              <Button
-                variant="outline"
-                type="button"
-                onClick={closeStepModal}
-                disabled={stepSubmitting}
-              >
-                Hủy
-              </Button>
-              <Button
-                type="button"
-                variant="danger"
-                loading={stepSubmitting}
-                onClick={handleDeleteStep}
-              >
-                Xác nhận xóa
-              </Button>
-            </div>
-          </div>
-        </div>
+        </AdminModal>
       )}
     </div>
   );

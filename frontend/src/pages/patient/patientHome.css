@@ -583,20 +583,28 @@
 
 .ph-dock-link {
   background: none;
-  border: none;
-  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 6px 10px;
   font-size: 13px;
   font-weight: 600;
   color: var(--patient-action, #1E88E5);
   cursor: pointer;
   font-family: inherit;
   white-space: nowrap;
-  transition: color 180ms ease;
+  text-decoration: none;
+  transition: color 180ms ease, background-color 180ms ease;
 }
 
 .ph-dock-link:hover {
   color: var(--patient-action-hover, #1565C0);
-  text-decoration: underline;
+  background-color: rgba(30, 136, 229, 0.08);
+  text-decoration: none;
+}
+
+.ph-dock-link:focus-visible {
+  outline: 2px solid var(--patient-action, #1E88E5);
+  outline-offset: 2px;
 }
 
 /* Loading & Error in Dock */

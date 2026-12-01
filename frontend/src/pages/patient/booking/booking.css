@@ -78,10 +78,15 @@
   line-height: 1;
 }
 
-.booking__back:hover {
+.booking__back:hover:not(:disabled) {
   background-color: var(--patient-bg, #FBFAF7);
   border-color: #BDB7AB;
   color: var(--patient-navy, #0B1F33);
+}
+
+.booking__back:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .booking__title {
@@ -1003,6 +1008,22 @@
   transition: all 0.15s ease;
   text-decoration: none;
   white-space: nowrap;
+}
+
+.booking__btn:focus-visible,
+.bk-btn:focus-visible,
+.booking__back:focus-visible,
+.booking__item:focus-visible,
+.booking__day:focus-visible,
+.booking__slot:focus-visible,
+.bk-choice:focus-visible {
+  outline: 2px solid var(--patient-action, #1E88E5);
+  outline-offset: 2px;
+}
+
+.booking__btn:active:not(:disabled),
+.bk-btn:active:not(:disabled) {
+  transform: scale(0.99);
 }
 
 .booking__btn:disabled,
