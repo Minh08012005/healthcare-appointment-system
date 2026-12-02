@@ -1,4 +1,11 @@
-const pool = require("../src/config/db");
+const path = require("path");
+const readline = require("readline");
+require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
+
+const CONFIRM_FLAG = "--confirm-clean";
+const CONFIRM_TOKEN = "DELETE_ALL_DATA";
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+const PROD_NAME_PATTERN = /(^|[._-])prod(uction)?([._-]|$)/i;
 
 const STANDARD_SPECIALTIES = [
   "Nội tổng quát",
@@ -45,7 +52,151 @@ const STANDARD_ACCOUNTS = [
   "benhnhan_02",
 ];
 
-async function cleanJunkData() {
+function parseDatabaseTarget(databaseUrl) {
+  if (typeof databaseUrl !== "string" || !databaseUrl.trim()) {
+    return { error: "Thiếu DATABASE_URL nên không thể xác minh môi trường đích." };
+  }
+  try {
+    const parsed = new URL(databaseUrl.trim());
+    const host = (parsed.hostname || "").toLowerCase();
+    const dbName = decodeURIComponent((parsed.pathname || "").replace(/^\/+/, ""));
+    if (!host || !dbName) {
+      return { error: "DATABASE_URL không hợp lệ (thiếu host hoặc tên database)." };
+    }
+    return { host, dbName, isLocal: LOCAL_HOSTS.has(host) };
+  } catch {
+    return { error: "DATABASE_URL không đúng định dạng URL." };
+  }
+}
+
+function askInteractiveConfirmation(question) {
+  return new Promise((resolve) => {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    rl.question(question, (answer) => {
+      rl.close();
+      resolve(answer.trim());
+    });
+  });
+}
+
+async function validateCleanSafety({
+  env = process.env,
+  argv = process.argv,
+  isTTY = Boolean(process.stdin.isTTY),
+  promptFn = askInteractiveConfirmation,
+} = {}) {
+  const nodeEnv = String(env.NODE_ENV || "").trim().toLowerCase();
+  if (nodeEnv === "production") {
+    return {
+      ok: false,
+      reason: "BLOCKED: Không được phép chạy db:clean khi NODE_ENV=production.",
+    };
+  }
+
+  if (!argv.includes(CONFIRM_FLAG)) {
+    return {
+      ok: false,
+      reason:
+        `BLOCKED: Thiếu cờ xác nhận phá hủy dữ liệu (${CONFIRM_FLAG}). ` +
+        `Lệnh này sẽ XÓA TOÀN BỘ dữ liệu giao dịch và dữ liệu ngoài danh sách demo.`,
+    };
+  }
+
+  const target = parseDatabaseTarget(env.DATABASE_URL);
+  if (target.error) {
+    return { ok: false, reason: `BLOCKED: ${target.error}` };
+  }
+
+  if (PROD_NAME_PATTERN.test(target.host) || PROD_NAME_PATTERN.test(target.dbName)) {
+    return {
+      ok: false,
+      reason:
+        `BLOCKED: DATABASE_URL (${target.host}/${target.dbName}) có dấu hiệu là môi trường production.`,
+    };
+  }
+
+  if (!target.isLocal) {
+    const rawAllowlist = String(env.ALLOWED_REMOTE_TEST_HOSTS || "");
+    const allowedHosts = rawAllowlist
+      .split(",")
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean);
+
+    if (allowedHosts.some((h) => h.includes("*"))) {
+      return {
+        ok: false,
+        reason: "BLOCKED: ALLOWED_REMOTE_TEST_HOSTS không được phép chứa ký tự wildcard (*).",
+      };
+    }
+
+    if (allowedHosts.some((h) => PROD_NAME_PATTERN.test(h))) {
+      return {
+        ok: false,
+        reason: "BLOCKED: ALLOWED_REMOTE_TEST_HOSTS không được phép chứa hostname có dấu hiệu production.",
+      };
+    }
+
+    const confirmHost = String(env.CONFIRM_TARGET_HOST || "").trim().toLowerCase();
+    const confirmDb = String(env.CONFIRM_TARGET_DB || "").trim();
+
+    if (
+      env.ALLOW_REMOTE_TEST_DB !== "true" ||
+      confirmDb !== target.dbName ||
+      confirmHost !== target.host ||
+      !allowedHosts.includes(target.host)
+    ) {
+      return {
+        ok: false,
+        reason:
+          `BLOCKED: DATABASE_URL đang trỏ tới host từ xa (${target.host}/${target.dbName}). ` +
+          `Để chạy trên DB test từ xa, bắt buộc đồng thời: ALLOW_REMOTE_TEST_DB=true, ` +
+          `CONFIRM_TARGET_DB=${target.dbName}, CONFIRM_TARGET_HOST=${target.host}, ` +
+          `và ${target.host} phải nằm trong ALLOWED_REMOTE_TEST_HOSTS.`,
+      };
+    }
+  }
+
+  const envToken = String(env.CONFIRM_DB_CLEAN || "").trim();
+  if (envToken === CONFIRM_TOKEN) {
+    return { ok: true, target };
+  }
+
+  if (isTTY) {
+    const typed = await promptFn(
+      `CẢNH BÁO: Sắp xóa toàn bộ dữ liệu giao dịch trên ${target.host}/${target.dbName}.\n` +
+        `Nhập chính xác "${CONFIRM_TOKEN}" để tiếp tục: `
+    );
+    if (typed === CONFIRM_TOKEN) {
+      return { ok: true, target };
+    }
+    return {
+      ok: false,
+      reason: "BLOCKED: Chuỗi xác nhận nhập vào không khớp. Đã hủy thao tác xóa.",
+    };
+  }
+
+  return {
+    ok: false,
+    reason:
+      `BLOCKED: Thiếu xác nhận thao tác phá hủy dữ liệu (CONFIRM_DB_CLEAN=${CONFIRM_TOKEN}).`,
+  };
+}
+
+async function cleanJunkData({
+  pool: injectedPool,
+  env = process.env,
+  argv = process.argv,
+  isTTY = Boolean(process.stdin.isTTY),
+  promptFn = askInteractiveConfirmation,
+} = {}) {
+  const safety = await validateCleanSafety({ env, argv, isTTY, promptFn });
+  if (!safety.ok) {
+    console.error(safety.reason);
+    process.exitCode = 1;
+    return false;
+  }
+
+  const pool = injectedPool || require("../src/config/db");
   console.log("=== BẮT ĐẦU DỌN DẸP DỮ LIỆU RÁC & LÀM SẠCH DATABASE ===");
   const client = await pool.connect();
 
@@ -130,14 +281,26 @@ async function cleanJunkData() {
 
     await client.query("COMMIT");
     console.log("\n THỰC THI DỌN DẸP DỮ LIỆU RÁC THÀNH CÔNG!");
+    return true;
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     console.error(" LỖI KHI DỌN DẸP DỮ LIỆU:", error.message);
     process.exitCode = 1;
+    return false;
   } finally {
     client.release();
     await pool.end();
   }
 }
 
-cleanJunkData();
+if (require.main === module) {
+  cleanJunkData();
+}
+
+module.exports = {
+  CONFIRM_FLAG,
+  CONFIRM_TOKEN,
+  cleanJunkData,
+  parseDatabaseTarget,
+  validateCleanSafety,
+};

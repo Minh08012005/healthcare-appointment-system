@@ -1,8 +1,112 @@
-const pool = require("../src/config/db");
+const path = require("path");
+require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 
+const CONFIRM_FLAG = "--confirm-seed-fixtures";
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+const PROD_NAME_PATTERN = /(^|[._-])prod(uction)?([._-]|$)/i;
 const PASSWORD_HASH = "$2b$10$/lxg4zcY2HZcPcrIHUJic.1VQFg/cdHYcDy7JhbBgiGGT9kLiamAi"; // 123456
 
-async function seedManualTestFixtures() {
+function parseDatabaseTarget(databaseUrl) {
+  if (typeof databaseUrl !== "string" || !databaseUrl.trim()) {
+    return { error: "Thiếu DATABASE_URL nên không thể xác minh môi trường đích." };
+  }
+  try {
+    const parsed = new URL(databaseUrl.trim());
+    const host = (parsed.hostname || "").toLowerCase();
+    const dbName = decodeURIComponent((parsed.pathname || "").replace(/^\/+/, ""));
+    if (!host || !dbName) {
+      return { error: "DATABASE_URL không hợp lệ (thiếu host hoặc tên database)." };
+    }
+    return { host, dbName, isLocal: LOCAL_HOSTS.has(host) };
+  } catch {
+    return { error: "DATABASE_URL không đúng định dạng URL." };
+  }
+}
+
+function validateSeedSafety({ env = process.env, argv = process.argv } = {}) {
+  const nodeEnv = String(env.NODE_ENV || "").trim().toLowerCase();
+  if (nodeEnv === "production") {
+    return {
+      ok: false,
+      reason: "BLOCKED: Không được phép chạy db:seed-mt khi NODE_ENV=production.",
+    };
+  }
+
+  if (!argv.includes(CONFIRM_FLAG) || env.ALLOW_TEST_FIXTURE_SEED !== "true") {
+    return {
+      ok: false,
+      reason:
+        `BLOCKED: Thiếu xác nhận môi trường kiểm thử (${CONFIRM_FLAG} và ALLOW_TEST_FIXTURE_SEED=true). ` +
+        `Script này có thao tác DELETE để reset manual-test fixtures.`,
+    };
+  }
+
+  const target = parseDatabaseTarget(env.DATABASE_URL);
+  if (target.error) {
+    return { ok: false, reason: `BLOCKED: ${target.error}` };
+  }
+
+  if (PROD_NAME_PATTERN.test(target.host) || PROD_NAME_PATTERN.test(target.dbName)) {
+    return {
+      ok: false,
+      reason:
+        `BLOCKED: DATABASE_URL (${target.host}/${target.dbName}) có dấu hiệu là môi trường production.`,
+    };
+  }
+
+  if (!target.isLocal) {
+    const rawAllowlist = String(env.ALLOWED_REMOTE_TEST_HOSTS || "");
+    const allowedHosts = rawAllowlist
+      .split(",")
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean);
+
+    if (allowedHosts.some((h) => h.includes("*"))) {
+      return {
+        ok: false,
+        reason: "BLOCKED: ALLOWED_REMOTE_TEST_HOSTS không được phép chứa ký tự wildcard (*).",
+      };
+    }
+
+    if (allowedHosts.some((h) => PROD_NAME_PATTERN.test(h))) {
+      return {
+        ok: false,
+        reason: "BLOCKED: ALLOWED_REMOTE_TEST_HOSTS không được phép chứa hostname có dấu hiệu production.",
+      };
+    }
+
+    const confirmHost = String(env.CONFIRM_TARGET_HOST || "").trim().toLowerCase();
+    const confirmDb = String(env.CONFIRM_TARGET_DB || "").trim();
+
+    if (
+      env.ALLOW_REMOTE_TEST_DB !== "true" ||
+      confirmDb !== target.dbName ||
+      confirmHost !== target.host ||
+      !allowedHosts.includes(target.host)
+    ) {
+      return {
+        ok: false,
+        reason:
+          `BLOCKED: DATABASE_URL đang trỏ tới host từ xa (${target.host}/${target.dbName}). ` +
+          `Để bảo đảm không tác động nhầm lên Neon Production, bắt buộc đồng thời: ALLOW_REMOTE_TEST_DB=true, ` +
+          `CONFIRM_TARGET_DB=${target.dbName}, CONFIRM_TARGET_HOST=${target.host}, ` +
+          `và ${target.host} phải nằm trong ALLOWED_REMOTE_TEST_HOSTS.`,
+      };
+    }
+  }
+
+  return { ok: true, target };
+}
+
+async function seedManualTestFixtures({ pool: injectedPool, env = process.env, argv = process.argv } = {}) {
+  const safety = validateSeedSafety({ env, argv });
+  if (!safety.ok) {
+    console.error(safety.reason);
+    process.exitCode = 1;
+    return false;
+  }
+
+  const pool = injectedPool || require("../src/config/db");
   console.log("=== BẮT ĐẦU TẠO MANUAL-TEST FIXTURES (ĐỘC LẬP - KHÔNG ĐỤNG GOLDEN E2E) ===");
   const client = await pool.connect();
 
@@ -51,7 +155,13 @@ async function seedManualTestFixtures() {
       WHERE benh_nhan_id IN (
         SELECT id FROM "BenhNhan" WHERE so_cccd_ho_chieu LIKE '001099000%'
       ) OR dat_lich_id IN (
-        SELECT id FROM "DatLichKham" WHERE ma_dat_lich IN ('MT-REC-001', 'MT-DOC-001')
+        SELECT id FROM "DatLichKham"
+        WHERE ma_dat_lich IN ('MT-REC-001', 'MT-DOC-001')
+           OR benh_nhan_id IN (
+             SELECT bn.id FROM "BenhNhan" bn
+             JOIN "TaiKhoan" t ON t.id = bn.tai_khoan_id
+             WHERE t.ten_dang_nhap = 'benhnhan_02'
+           )
       );
     `);
     await client.query(`
@@ -280,14 +390,25 @@ async function seedManualTestFixtures() {
 
     await client.query("COMMIT");
     console.log("\n KHỞI TẠO MANUAL-TEST FIXTURES THÀNH CÔNG 100%!");
+    return true;
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     console.error(" LỖI KHI TẠO FIXTURES:", error.message);
     process.exitCode = 1;
+    return false;
   } finally {
     client.release();
     await pool.end();
   }
 }
 
-seedManualTestFixtures();
+if (require.main === module) {
+  seedManualTestFixtures();
+}
+
+module.exports = {
+  CONFIRM_FLAG,
+  parseDatabaseTarget,
+  validateSeedSafety,
+  seedManualTestFixtures,
+};

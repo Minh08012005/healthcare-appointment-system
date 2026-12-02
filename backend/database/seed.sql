@@ -123,8 +123,7 @@ WHERE NOT EXISTS (
 INSERT INTO "TaiKhoan" ("ten_dang_nhap", "mat_khau", "email", "so_dien_thoai", "vai_tro_id", "trang_thai")
 SELECT 'admin', '$2b$10$/lxg4zcY2HZcPcrIHUJic.1VQFg/cdHYcDy7JhbBgiGGT9kLiamAi', 'admin@medicare.vn', '0901000001', vt.id, 'HoatDong'
 FROM "VaiTro" vt WHERE vt.ten_vai_tro = 'Quản trị viên'
-ON CONFLICT ("ten_dang_nhap") DO UPDATE
-SET "mat_khau" = EXCLUDED."mat_khau", "trang_thai" = 'HoatDong';
+ON CONFLICT ("ten_dang_nhap") DO NOTHING;
 
 -- 7.2. Lễ tân (Receptionist - Gán phòng đón tiếp)
 INSERT INTO "TaiKhoan" ("ten_dang_nhap", "mat_khau", "email", "so_dien_thoai", "vai_tro_id", "trang_thai", "phong_kham_id")
@@ -136,10 +135,7 @@ FROM (
 ) AS v(ten_dang_nhap, email, so_dien_thoai, ten_phong)
 JOIN "VaiTro" vt ON vt.ten_vai_tro = 'Lễ tân'
 JOIN "PhongKham" pk ON pk.ten_phong = v.ten_phong
-ON CONFLICT ("ten_dang_nhap") DO UPDATE
-SET "mat_khau" = EXCLUDED."mat_khau",
-    "trang_thai" = 'HoatDong',
-    "phong_kham_id" = EXCLUDED."phong_kham_id";
+ON CONFLICT ("ten_dang_nhap") DO NOTHING;
 
 -- 7.3. Nhân viên Xét nghiệm (Lab staff - Gán phòng xét nghiệm)
 INSERT INTO "TaiKhoan" ("ten_dang_nhap", "mat_khau", "email", "so_dien_thoai", "vai_tro_id", "trang_thai", "phong_kham_id")
@@ -152,10 +148,7 @@ FROM (
 ) AS v(ten_dang_nhap, email, so_dien_thoai, ten_phong)
 JOIN "VaiTro" vt ON vt.ten_vai_tro = 'Xét nghiệm'
 JOIN "PhongKham" pk ON pk.ten_phong = v.ten_phong
-ON CONFLICT ("ten_dang_nhap") DO UPDATE
-SET "mat_khau" = EXCLUDED."mat_khau",
-    "trang_thai" = 'HoatDong',
-    "phong_kham_id" = EXCLUDED."phong_kham_id";
+ON CONFLICT ("ten_dang_nhap") DO NOTHING;
 
 -- 7.4. Bác sĩ (Doctor accounts cho 6 bác sĩ chuẩn)
 INSERT INTO "TaiKhoan" ("ten_dang_nhap", "mat_khau", "email", "so_dien_thoai", "vai_tro_id", "trang_thai")
@@ -170,39 +163,38 @@ FROM (
         ('bs_khanh', 'bs.khanh@medicare.vn', '0903000006')
 ) AS v(ten_dang_nhap, email, so_dien_thoai)
 JOIN "VaiTro" vt ON vt.ten_vai_tro = 'Bác sĩ'
-ON CONFLICT ("ten_dang_nhap") DO UPDATE
-SET "mat_khau" = EXCLUDED."mat_khau", "trang_thai" = 'HoatDong';
+ON CONFLICT ("ten_dang_nhap") DO NOTHING;
 
--- Cập nhật liên kết BacSi.tai_khoan_id
+-- Cập nhật liên kết BacSi.tai_khoan_id (chỉ gán khi chưa liên kết để không ghi đè thay đổi của Admin)
 UPDATE "BacSi" b
 SET "tai_khoan_id" = tk.id
 FROM "TaiKhoan" tk
-WHERE tk.ten_dang_nhap = 'bs_an' AND b.ho_ten = 'Nguyễn Văn An';
-
-UPDATE "BacSi" b
-SET "tai_khoan_id" = tk.id
-FROM "TaiKhoan" tk
-WHERE tk.ten_dang_nhap = 'bs_binh' AND b.ho_ten = 'Trần Thị Bình';
+WHERE tk.ten_dang_nhap = 'bs_an' AND b.ho_ten = 'Nguyễn Văn An' AND b."tai_khoan_id" IS NULL;
 
 UPDATE "BacSi" b
 SET "tai_khoan_id" = tk.id
 FROM "TaiKhoan" tk
-WHERE tk.ten_dang_nhap = 'bs_cuong' AND b.ho_ten = 'Lê Hoàng Cường';
+WHERE tk.ten_dang_nhap = 'bs_binh' AND b.ho_ten = 'Trần Thị Bình' AND b."tai_khoan_id" IS NULL;
 
 UPDATE "BacSi" b
 SET "tai_khoan_id" = tk.id
 FROM "TaiKhoan" tk
-WHERE tk.ten_dang_nhap = 'bs_dung' AND b.ho_ten = 'Phạm Minh Dũng';
+WHERE tk.ten_dang_nhap = 'bs_cuong' AND b.ho_ten = 'Lê Hoàng Cường' AND b."tai_khoan_id" IS NULL;
 
 UPDATE "BacSi" b
 SET "tai_khoan_id" = tk.id
 FROM "TaiKhoan" tk
-WHERE tk.ten_dang_nhap = 'bs_hanh' AND b.ho_ten = 'Võ Thị Hạnh';
+WHERE tk.ten_dang_nhap = 'bs_dung' AND b.ho_ten = 'Phạm Minh Dũng' AND b."tai_khoan_id" IS NULL;
 
 UPDATE "BacSi" b
 SET "tai_khoan_id" = tk.id
 FROM "TaiKhoan" tk
-WHERE tk.ten_dang_nhap = 'bs_khanh' AND b.ho_ten = 'Đặng Quốc Khánh';
+WHERE tk.ten_dang_nhap = 'bs_hanh' AND b.ho_ten = 'Võ Thị Hạnh' AND b."tai_khoan_id" IS NULL;
+
+UPDATE "BacSi" b
+SET "tai_khoan_id" = tk.id
+FROM "TaiKhoan" tk
+WHERE tk.ten_dang_nhap = 'bs_khanh' AND b.ho_ten = 'Đặng Quốc Khánh' AND b."tai_khoan_id" IS NULL;
 
 -- 7.5. Bệnh nhân mẫu (Patient accounts + Profiles đầy đủ)
 INSERT INTO "TaiKhoan" ("ten_dang_nhap", "mat_khau", "email", "so_dien_thoai", "vai_tro_id", "trang_thai")
@@ -213,34 +205,21 @@ FROM (
         ('benhnhan_02', 'benhnhan02@medicare.vn', '0904000002')
 ) AS v(ten_dang_nhap, email, so_dien_thoai)
 JOIN "VaiTro" vt ON vt.ten_vai_tro = 'Bệnh nhân'
-ON CONFLICT ("ten_dang_nhap") DO UPDATE
-SET "mat_khau" = EXCLUDED."mat_khau", "trang_thai" = 'HoatDong';
+ON CONFLICT ("ten_dang_nhap") DO NOTHING;
 
 -- Profile bệnh nhân 1
 INSERT INTO "BenhNhan" ("tai_khoan_id", "ho_ten", "ngay_sinh", "gioi_tinh", "so_cccd_ho_chieu", "ma_bhyt", "dia_chi")
 SELECT tk.id, 'Nguyễn Văn Bình', '1990-05-15'::date, 'Nam', '001090012345', 'DN4010123456789', '123 Cầu Giấy, Hà Nội'
 FROM "TaiKhoan" tk
 WHERE tk.ten_dang_nhap = 'benhnhan_01'
-ON CONFLICT ("tai_khoan_id") DO UPDATE
-SET "ho_ten" = EXCLUDED."ho_ten",
-    "ngay_sinh" = EXCLUDED."ngay_sinh",
-    "gioi_tinh" = EXCLUDED."gioi_tinh",
-    "so_cccd_ho_chieu" = EXCLUDED."so_cccd_ho_chieu",
-    "ma_bhyt" = EXCLUDED."ma_bhyt",
-    "dia_chi" = EXCLUDED."dia_chi";
+ON CONFLICT ("tai_khoan_id") DO NOTHING;
 
 -- Profile bệnh nhân 2
 INSERT INTO "BenhNhan" ("tai_khoan_id", "ho_ten", "ngay_sinh", "gioi_tinh", "so_cccd_ho_chieu", "ma_bhyt", "dia_chi")
 SELECT tk.id, 'Trần Thị Mai', '1995-10-20'::date, 'Nữ', '001195098765', 'GD4010987654321', '456 Đống Đa, Hà Nội'
 FROM "TaiKhoan" tk
 WHERE tk.ten_dang_nhap = 'benhnhan_02'
-ON CONFLICT ("tai_khoan_id") DO UPDATE
-SET "ho_ten" = EXCLUDED."ho_ten",
-    "ngay_sinh" = EXCLUDED."ngay_sinh",
-    "gioi_tinh" = EXCLUDED."gioi_tinh",
-    "so_cccd_ho_chieu" = EXCLUDED."so_cccd_ho_chieu",
-    "ma_bhyt" = EXCLUDED."ma_bhyt",
-    "dia_chi" = EXCLUDED."dia_chi";
+ON CONFLICT ("tai_khoan_id") DO NOTHING;
 
 -- -----------------------------------------------------------------------------
 -- 8. Lịch khám bác sĩ: LichKhamBacSi
