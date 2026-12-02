@@ -8,6 +8,8 @@ const MAX_LIMIT = 50;
 const HS_DANG_KHAM = "DANG_KHAM";
 const HS_DA_XONG = "DA_XONG";
 const CD_DA_XONG = "DA_XONG";
+const DL_DA_CHECK_IN = "DA_CHECK_IN";
+const DL_HOAN_THANH = "HOAN_THANH";
 const RESULT_FIELDS = ["trieu_chung_ghi_nhan", "chan_doan", "loi_dan", "don_thuoc"];
 const MAX_FIELD_LENGTH = 10000;
 
@@ -380,17 +382,26 @@ const closeExamination = async (req, res) => {
       });
     }
 
-    // Cập nhật HoSoBenhAn và HangDoi trong cùng transaction
+    // Cập nhật HoSoBenhAn, HangDoi và đồng bộ DatLichKham (nếu là lượt online) trong cùng transaction
     await client.query(
       `UPDATE "HoSoBenhAn" SET trang_thai = $1 WHERE id = $2`,
       [HS_DA_XONG, hoSoId]
     );
 
     if (record.hang_doi_id) {
-      await client.query(
-        `UPDATE "HangDoi" SET trang_thai = $1 WHERE id = $2`,
+      const hdUpd = await client.query(
+        `UPDATE "HangDoi" SET trang_thai = $1 WHERE id = $2 RETURNING dat_lich_id`,
         [HS_DA_XONG, record.hang_doi_id]
       );
+      const datLichId = hdUpd.rows[0]?.dat_lich_id;
+      if (datLichId) {
+        await client.query(
+          `UPDATE "DatLichKham"
+           SET trang_thai = $1
+           WHERE id = $2 AND trang_thai = $3`,
+          [DL_HOAN_THANH, datLichId, DL_DA_CHECK_IN]
+        );
+      }
     }
 
     await client.query("COMMIT");

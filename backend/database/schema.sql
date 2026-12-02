@@ -260,6 +260,12 @@ END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS "ux_lichkhambacsi_bacsi_ngay_gio"
     ON "LichKhamBacSi" ("bac_si_id", "ngay", "gio_bat_dau");
 
+-- FIX 03: Mỗi bệnh nhân chỉ có tối đa 1 lịch hẹn đang hoạt động (DA_DAT / DA_CHECK_IN)
+-- tại cùng một khung giờ (ngay_kham, gio_kham). Lịch đã hủy/quá hạn/hoàn tất được phép đặt lại.
+CREATE UNIQUE INDEX IF NOT EXISTS "ux_datlichkham_benhnhan_khunggio_active"
+    ON "DatLichKham" ("benh_nhan_id", "ngay_kham", "gio_kham")
+    WHERE "trang_thai" IN ('DA_DAT', 'DA_CHECK_IN');
+
 -- Tra cứu lịch khám theo bác sĩ trong một khoảng ngày
 CREATE INDEX IF NOT EXISTS "ix_lichkhambacsi_bacsi_ngay"
     ON "LichKhamBacSi" ("bac_si_id", "ngay");

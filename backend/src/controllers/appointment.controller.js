@@ -2,6 +2,9 @@ const crypto = require("crypto");
 const pool = require("../config/db");
 
 const STATUS_DA_DAT = "DA_DAT";
+const STATUS_DA_CHECK_IN = "DA_CHECK_IN";
+const ACTIVE_APPOINTMENT_STATUSES = [STATUS_DA_DAT, STATUS_DA_CHECK_IN];
+const DUPLICATE_INDEX_NAME = "ux_datlichkham_benhnhan_khunggio_active";
 const LICH_ACTIVE = "HoatDong"; // KIỂM TRA: đúng giá trị trang_thai của lịch hoạt động trong DB
 const MIN_SECONDS_BEFORE = 10 * 60; // phải còn >= 10 phút
 const INT_MAX = 2147483647;
@@ -47,8 +50,9 @@ const createAppointment = async (req, res) => {
     await client.query("BEGIN");
 
     // 2. Xác định bệnh nhân từ tài khoản đang đăng nhập (không tin id từ frontend)
+    //    và KHÓA dòng BenhNhan (FOR UPDATE) để tuần tự hóa các request đặt lịch đồng thời của chính bệnh nhân đó.
     const bn = await client.query(
-      `SELECT id FROM "BenhNhan" WHERE tai_khoan_id = $1`,
+      `SELECT id FROM "BenhNhan" WHERE tai_khoan_id = $1 FOR UPDATE`,
       [req.user.id]
     );
     if (bn.rowCount === 0) {
@@ -92,10 +96,6 @@ const createAppointment = async (req, res) => {
         .status(409)
         .json({ success: false, message: "Lịch khám không còn hoạt động" });
     }
-    if (Number(lich.so_slot_da_dat) >= Number(lich.so_slot_online)) {
-      await client.query("ROLLBACK");
-      return res.status(409).json({ success: false, message: "Lịch khám đã hết chỗ đặt online" });
-    }
     const giay = Number(lich.giay_con_lai);
     if (giay < 0) {
       await client.query("ROLLBACK");
@@ -106,6 +106,32 @@ const createAppointment = async (req, res) => {
       return res
         .status(400)
         .json({ success: false, message: "Chỉ được đặt lịch khi còn ít nhất 10 phút" });
+    }
+
+    // 4b. Chống đặt trùng khung giờ (cùng bệnh nhân, cùng ngày + giờ khám ở trạng thái đang hoạt động).
+    //     Lịch đã hủy (DA_HUY), quá hạn (QUA_HAN_CHECK_IN) hoặc hoàn thành (HOAN_THANH) được phép đặt lại.
+    const dupRes = await client.query(
+      `SELECT id
+       FROM "DatLichKham"
+       WHERE benh_nhan_id = $1
+         AND ngay_kham = $2::date
+         AND gio_kham = $3::time
+         AND trang_thai = ANY($4::text[])
+       LIMIT 1`,
+      [benhNhanId, lich.ngay, lich.gio_bat_dau, ACTIVE_APPOINTMENT_STATUSES]
+    );
+    if (dupRes.rowCount > 0) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({
+        success: false,
+        code: "DUPLICATE_APPOINTMENT",
+        message: "Bạn đã có lịch hẹn đang hoạt động trong khung giờ này",
+      });
+    }
+
+    if (Number(lich.so_slot_da_dat) >= Number(lich.so_slot_online)) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ success: false, message: "Lịch khám đã hết chỗ đặt online" });
     }
 
     // 5. Tạo lịch hẹn
@@ -176,6 +202,13 @@ const createAppointment = async (req, res) => {
         "Không ROLLBACK được (connection có thể đã mất):",
         rollbackErr.message
       );
+    }
+    if (err.code === "23505" && err.constraint === DUPLICATE_INDEX_NAME) {
+      return res.status(409).json({
+        success: false,
+        code: "DUPLICATE_APPOINTMENT",
+        message: "Bạn đã có lịch hẹn đang hoạt động trong khung giờ này",
+      });
     }
     return res.status(500).json({ success: false, message: "Lỗi server" });
   } finally {
