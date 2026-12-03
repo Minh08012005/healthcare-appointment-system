@@ -25,14 +25,27 @@ const FILE_TYPES = {
 
 const STORED_PATTERN = /^lab-results\/kqxn-\d+-\d+-[0-9a-f]{12}\.(pdf|jpg|png|webp)$/;
 
+const isProductionEnv = () =>
+  String(process.env.NODE_ENV || "").trim().toLowerCase() === "production";
+
 const getSupabaseConfig = () => {
   const url = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
   const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
   const bucket = (process.env.SUPABASE_STORAGE_BUCKET || "").trim() || DEFAULT_SUPABASE_BUCKET;
 
-  if (!url && !serviceRoleKey) return null;
+  if (!url && !serviceRoleKey) {
+    if (isProductionEnv()) {
+      throw new Error(
+        "Môi trường production bắt buộc cấu hình SUPABASE_URL và SUPABASE_SERVICE_ROLE_KEY (không cho phép lưu file trên đĩa cục bộ)"
+      );
+    }
+    return null;
+  }
   if (!url || !serviceRoleKey) {
     throw new Error("Cấu hình Supabase chưa đầy đủ: cần cả SUPABASE_URL và SUPABASE_SERVICE_ROLE_KEY");
+  }
+  if (!bucket || /\s|\//.test(bucket)) {
+    throw new Error("SUPABASE_STORAGE_BUCKET không hợp lệ");
   }
 
   let parsed;
