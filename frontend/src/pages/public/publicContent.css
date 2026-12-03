@@ -1,0 +1,429 @@
+/* C6-10 — Trang công khai: Tin tức, Chi tiết tin, Quy trình khám.
+   Dùng token của .pl-layout (navy / warm neutral); màu xanh chỉ dành cho CTA.
+   Desktop Scale Polish: Tăng nhẹ visual scale (~8–12%) để cân đối với Patient Portal trên 100% zoom */
+
+.pc-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 40px 28px 64px;
+}
+.pc-page--narrow { max-width: 840px; }
+
+.pc-head {
+  margin-bottom: 32px;
+}
+
+.pc-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--patient-teal, #4F8C87);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.pc-kicker::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  background-color: var(--patient-teal, #4F8C87);
+  border-radius: 1px;
+  flex-shrink: 0;
+}
+
+.pc-page-title,
+.pc-head h1 {
+  margin: 0 0 8px;
+  color: var(--patient-navy, #0B1F33);
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+.pc-page-desc,
+.pc-head p {
+  margin: 0;
+  color: var(--patient-muted, #6D706F);
+  font-size: 15px;
+  line-height: 23px;
+}
+
+/* ── Danh sách tin (Grid 2 cột trên desktop, 1 cột trên mobile) ── */
+.pc-news-grid,
+.pc-news-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pc-news-item {
+  display: flex;
+}
+
+.pc-news-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  padding: 26px 28px;
+  color: inherit;
+  text-decoration: none;
+  background: var(--patient-surface, #FFFFFF);
+  border: 1px solid var(--patient-border, #DDD8CF);
+  border-radius: var(--radius-card, 12px);
+  box-shadow: 0 1px 3px rgba(11, 31, 51, 0.02);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.pc-news-card:hover {
+  border-color: #BDB7AB;
+  box-shadow: 0 4px 14px rgba(11, 31, 51, 0.05);
+  transform: translateY(-1px);
+}
+
+.pc-news-card:focus-visible {
+  outline: 2px solid var(--patient-action, #1E88E5);
+  outline-offset: 2px;
+}
+
+.pc-news-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.pc-news-card__tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background-color: var(--patient-ivory, #F5F1E8);
+  color: var(--patient-teal, #4F8C87);
+  border: 1px solid var(--patient-border, #DDD8CF);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.pc-news-card__date {
+  color: var(--patient-muted, #6D706F);
+  font-size: 13px;
+}
+
+.pc-news-card__title {
+  margin: 0 0 16px;
+  color: var(--patient-navy, #0B1F33);
+  font-size: 17.5px;
+  line-height: 25px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+
+.pc-news-card__footer {
+  padding-top: 14px;
+  border-top: 1px solid var(--patient-border-subtle, #EAE6DE);
+}
+
+.pc-news-card__cta {
+  color: var(--patient-action, #1E88E5);
+  font-size: 14px;
+  font-weight: 600;
+  transition: color 150ms ease;
+}
+
+.pc-news-card:hover .pc-news-card__cta {
+  color: var(--patient-action-hover, #1565C0);
+}
+
+@media (max-width: 768px) {
+  .pc-page {
+    padding: 20px 16px 40px;
+  }
+  .pc-head h1,
+  .pc-page-title {
+    font-size: 22px;
+    line-height: 28px;
+  }
+  .pc-news-grid,
+  .pc-news-list {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .pc-news-card {
+    padding: 18px 20px;
+  }
+}
+
+/* ── Chi tiết tin ── */
+.pc-detail-nav {
+  margin-bottom: 22px;
+}
+
+.pc-back-btn,
+.pc-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--patient-muted, #6D706F);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 150ms ease, transform 150ms ease;
+}
+
+.pc-back-btn:hover,
+.pc-back:hover {
+  color: var(--patient-navy, #0B1F33);
+  transform: translateX(-2px);
+}
+
+.pc-article {
+  background: var(--patient-surface, #FFFFFF);
+  border: 1px solid var(--patient-border, #DDD8CF);
+  border-radius: var(--radius-card, 14px);
+  padding: 36px 40px 48px;
+  box-shadow: 0 1px 3px rgba(11, 31, 51, 0.02);
+}
+
+.pc-article__header {
+  margin-bottom: 26px;
+}
+
+.pc-article__meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.pc-article__date {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--patient-muted, #6D706F);
+  font-size: 13.5px;
+}
+
+.pc-article__title,
+.pc-article h1 {
+  margin: 0 0 16px;
+  color: var(--patient-navy, #0B1F33);
+  font-size: 28px;
+  line-height: 38px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  overflow-wrap: anywhere;
+}
+
+.pc-article__divider {
+  width: 100%;
+  height: 1px;
+  background-color: var(--patient-border-subtle, #EAE6DE);
+  margin-top: 20px;
+}
+
+.pc-article__body {
+  color: var(--patient-text, #1F2328);
+  font-size: 16px;
+  line-height: 1.85;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.pc-article__footer {
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--patient-border-subtle, #EAE6DE);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.pc-article__hospital-tag {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13.5px;
+  color: var(--patient-muted, #6D706F);
+}
+
+.pc-article__hospital-tag strong {
+  color: var(--patient-navy, #0B1F33);
+}
+
+.pc-article__hospital-tag p {
+  margin: 0;
+  font-size: 13px;
+}
+
+@media (max-width: 768px) {
+  .pc-article {
+    padding: 22px 20px 28px;
+  }
+  .pc-article__title,
+  .pc-article h1 {
+    font-size: 22px;
+    line-height: 30px;
+  }
+  .pc-article__body {
+    font-size: 14.5px;
+    line-height: 1.7;
+  }
+  .pc-article__footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* ── Quy trình khám dạng Stepper / Timeline ── */
+.pc-steps {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pc-step {
+  position: relative;
+  display: flex;
+  gap: 22px;
+  align-items: flex-start;
+  padding-bottom: 30px;
+}
+
+/* Đường nối dọc giữa các bước */
+.pc-step::before {
+  content: "";
+  position: absolute;
+  left: 21px;
+  top: 44px;
+  bottom: 0;
+  width: 2px;
+  background-color: var(--patient-border, #DDD8CF);
+}
+
+.pc-step:last-child::before {
+  display: none;
+}
+
+.pc-step__num {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 17px;
+  background-color: var(--patient-navy, #0B1F33);
+  border: 3px solid #FFFFFF;
+  box-shadow: 0 0 0 1px var(--patient-border, #DDD8CF), 0 2px 6px rgba(11, 31, 51, 0.08);
+  border-radius: 50%;
+  z-index: 1;
+}
+
+.pc-step__body {
+  flex: 1;
+  min-width: 0;
+  padding: 18px 24px 22px;
+  background-color: var(--patient-surface, #FFFFFF);
+  border: 1px solid var(--patient-border, #DDD8CF);
+  border-radius: var(--radius-card, 12px);
+  box-shadow: 0 1px 3px rgba(11, 31, 51, 0.02);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pc-step__body:hover {
+  border-color: #BDB7AB;
+  box-shadow: 0 4px 12px rgba(11, 31, 51, 0.04);
+}
+
+.pc-step__body h2 {
+  margin: 0 0 8px;
+  color: var(--patient-navy, #0B1F33);
+  font-size: 17.5px;
+  line-height: 25px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.pc-step__body p {
+  margin: 0;
+  color: var(--patient-muted, #6D706F);
+  font-size: 14.5px;
+  line-height: 22px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.pc-cta {
+  margin-top: 18px;
+  display: flex;
+}
+
+@media (max-width: 640px) {
+  .pc-step {
+    gap: 14px;
+    padding-bottom: 22px;
+  }
+  .pc-step::before {
+    left: 17px;
+    top: 36px;
+  }
+  .pc-step__num {
+    width: 36px;
+    height: 36px;
+    font-size: 14px;
+  }
+  .pc-step__body {
+    padding: 14px 16px 16px;
+  }
+  .pc-step__body h2 {
+    font-size: 15.5px;
+  }
+  .pc-step__body p {
+    font-size: 13.5px;
+  }
+}
+
+/* ── Trạng thái ── */
+.pc-state { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 48px 16px; text-align: center; color: var(--patient-muted); background: var(--patient-surface); border: 1px dashed var(--patient-border); border-radius: 12px; }
+.pc-state h2 { margin: 0; color: var(--patient-navy); font-size: 18px; }
+.pc-state p { margin: 0; }
+.pc-state--error h2 { color: #b3261e; }
+.pc-spinner { width: 28px; height: 28px; border: 3px solid var(--patient-border-subtle); border-top-color: var(--patient-navy); border-radius: 50%; animation: pc-spin 0.8s linear infinite; }
+@keyframes pc-spin { to { transform: rotate(360deg); } }
+
+/* ── Nút ── */
+.pc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 22px; font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; border: 1px solid transparent; border-radius: 8px; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease; }
+.pc-btn:hover, .pc-btn:focus-visible { text-decoration: none; }
+.pc-btn:focus-visible { outline: 2px solid var(--patient-action); outline-offset: 2px; }
+.pc-btn:active:not(:disabled) { transform: scale(0.99); }
+.pc-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.pc-btn--primary { color: #fff; background: var(--patient-action); }
+.pc-btn--primary:hover:not(:disabled) { background: var(--patient-action-hover); }
+.pc-btn--outline { color: var(--patient-navy); background: var(--patient-surface); border-color: var(--patient-border); }
+.pc-btn--outline:hover:not(:disabled) { border-color: var(--patient-navy); background: var(--patient-bg); }
+
+.pc-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }

@@ -1,0 +1,258 @@
+/* ==================================================================
+   Doctor Examination — Lab Order Section (C4-07 & C5-05)
+   ================================================================== */
+
+.lo-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 6px;
+  padding: 1px 7px;
+  color: var(--color-text-secondary, #64748b);
+  font-size: 11px;
+  font-weight: 700;
+  background-color: var(--neutral-bg, #f1f5f9);
+  border: 1px solid var(--neutral-border, #e2e8f0);
+  border-radius: var(--radius-pill, 9999px);
+  vertical-align: middle;
+}
+
+.lo-subtitle {
+  margin: 14px 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-secondary, #64748b);
+}
+
+.lo-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background-color: var(--color-bg-app, #f8fafc);
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: var(--radius, 6px);
+}
+
+.lo-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .lo-form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lo-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lo-field label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--color-text, #0f172a);
+}
+
+.lo-field input,
+.lo-field select,
+.lo-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: var(--radius, 6px);
+  background-color: #ffffff;
+  color: var(--color-text, #0f172a);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 18px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.lo-field textarea {
+  resize: vertical;
+}
+
+.lo-field input:focus-visible,
+.lo-field select:focus-visible,
+.lo-field textarea:focus-visible {
+  outline: none;
+  border-color: var(--color-primary, #1E88E5);
+  box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.2);
+}
+
+.lo-field input:disabled,
+.lo-field select:disabled,
+.lo-field textarea:disabled {
+  background-color: var(--color-bg-app, #f8fafc);
+  color: var(--color-text-secondary, #64748b);
+  cursor: not-allowed;
+  border-color: var(--color-border, #e2e8f0);
+}
+
+.lo-hint {
+  font-size: 11.5px;
+  line-height: 15px;
+  color: var(--color-text-secondary, #64748b);
+  margin-top: 1px;
+}
+
+.lo-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-text-secondary, #64748b);
+  padding: 4px 0;
+}
+
+.lo-inline--error {
+  color: var(--color-danger, #ef4444);
+}
+
+.lo-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
+.lo-actions .cp-btn:disabled {
+  background-color: var(--neutral-bg, #f1f5f9) !important;
+  border-color: var(--neutral-border, #e2e8f0) !important;
+  color: var(--color-text-muted, #94a3b8) !important;
+  opacity: 1 !important;
+  cursor: not-allowed !important;
+  box-shadow: none !important;
+}
+
+/* ------------------------------------------------------------------
+   Orders Table Details
+   ------------------------------------------------------------------ */
+.lo-name {
+  font-weight: 600;
+  color: var(--color-text, #0f172a);
+  overflow-wrap: anywhere;
+}
+
+.lo-note {
+  white-space: pre-line;
+  color: var(--color-text-secondary, #64748b);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.lo-time {
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--color-text-secondary, #64748b);
+}
+
+/* ------------------------------------------------------------------
+   Status Badges (Restrained Semantic Tones)
+   ------------------------------------------------------------------ */
+.lo-pill--wait {
+  color: #b45309;
+  background-color: #fef3c7;
+  border: 1px solid #fde68a;
+}
+
+.lo-pill--doing {
+  color: #0369a1;
+  background-color: #e0f2fe;
+  border: 1px solid #bae6fd;
+}
+
+.lo-pill--done {
+  color: #065f46;
+  background-color: #f0fdf4;
+  border: 1px solid #bbf7d0;
+}
+
+/* ------------------------------------------------------------------
+   C5-05: Lab Result Rendering (DA_XONG orders)
+   ------------------------------------------------------------------ */
+.lo-refresh {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.lo-result-row > td {
+  padding: 0;
+  background-color: var(--color-bg-app, #f8fafc);
+  border-bottom: 1px solid var(--color-border, #e2e8f0);
+}
+
+.lo-result {
+  margin: 6px 10px 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-left: 3px solid var(--color-success, #059669);
+  background-color: #ffffff;
+  border-radius: var(--radius, 6px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lo-result__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.lo-result__head strong {
+  font-size: 12.5px;
+  color: var(--color-text, #0f172a);
+}
+
+.lo-result__time {
+  color: var(--color-text-secondary, #64748b);
+  font-size: 11.5px;
+}
+
+.lo-result__desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--color-text, #0f172a);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.lo-result__file {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 2px;
+}
+
+.lo-result__bar {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.lo-result__preview {
+  max-width: 100%;
+  max-height: 480px;
+  border: 1px solid var(--color-border, #e2e8f0);
+  border-radius: var(--radius, 6px);
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.lo-result__pdf {
+  width: 100%;
+  height: 480px;
+}
